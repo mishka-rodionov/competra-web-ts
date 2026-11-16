@@ -53,7 +53,7 @@ export function ParticipantEditorDialog({
   const nextStartNumber = Math.max(0, ...participants.map((p) => parseInt(p.startNumber ?? '', 10)).filter((n) => !Number.isNaN(n))) + 1
   const [placement, setPlacement] = useState<LateEntryPlacement>('FREE_SLOT')
   // Момент открытия диалога — для предпросмотра; при сохранении время пересчитывается заново.
-  const [previewNotBefore] = useState(lateEntryNotBefore)
+  const [previewNotBefore] = useState(() => lateEntryNotBefore(competition.startTime))
 
   function lateEntryFinder(notBefore: number) {
     return createLateEntrySlotFinder({
@@ -134,7 +134,7 @@ export function ParticipantEditorDialog({
     // локальную дату в зоне соревнования), плюс выбранное время в этой зоне.
     let startTimeMillis = startTimeStr ? zonedDateTimeToUtcMillis(utcMillisToZonedDate(baseDateMillis, 'UTC'), startTimeStr, zoneId) : 0
     if (isLateEntry) {
-      const finder = lateEntryFinder(lateEntryNotBefore())
+      const finder = lateEntryFinder(lateEntryNotBefore(competition.startTime))
       if (placement === 'FREE_SLOT') startTimeMillis = finder.freeSlot(group.groupId)
       else if (placement === 'END') startTimeMillis = finder.endOfProtocol()
       // Вручную — на дату протокола (дату ближайшей свободной минуты в зоне соревнования).

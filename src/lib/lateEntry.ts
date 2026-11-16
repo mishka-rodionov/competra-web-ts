@@ -7,9 +7,15 @@
 /** Запас на подготовку опоздавшего (запись чипа, путь до старта) — раньше этого он не стартует. */
 export const LATE_ENTRY_PREPARATION_MS = 2 * 60 * 1000
 
-/** Самое раннее допустимое время старта дозаявленного: сейчас + запас на подготовку. */
-export function lateEntryNotBefore(): number {
-  return Date.now() + LATE_ENTRY_PREPARATION_MS
+/**
+ * Самое раннее допустимое время старта дозаявленного. После старта соревнования (задано
+ * фактическое competitionStartTime) — сейчас + запас на подготовку. До старта ограничения нет:
+ * протокол ещё привязан к плановому времени и при нажатии «Старт» сдвигается целиком, а сравнение
+ * с текущим временем поставило бы опоздавшего далеко за последний старт, оставив дыру в протоколе.
+ * Порт lateEntryNotBefore из Android (LateEntry.kt).
+ */
+export function lateEntryNotBefore(competitionStartTime: number | null | undefined, now: number = Date.now()): number {
+  return isValidStartTimestamp(competitionStartTime) ? now + LATE_ENTRY_PREPARATION_MS : Number.NEGATIVE_INFINITY
 }
 
 /** Режимы жеребьёвки (DrawMode в Android и eSport). */
