@@ -14,7 +14,7 @@ export interface SkiDetails {
   style: string | null
 }
 
-/** sportType: "RUNNING" | "CYCLING" | "SKIING". status: "PLANNED" | "COMPLETED" (веб не использует IN_PROGRESS). */
+/** sportType: "RUNNING" | "CYCLING" | "SKIING" | "ORIENTEERING". status: "PLANNED" | "COMPLETED" (веб не использует IN_PROGRESS). */
 export interface Workout {
   id: number
   sportType: string

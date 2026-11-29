@@ -4,7 +4,14 @@ export const SPORT_TYPE_OPTIONS: [string, string][] = [
   ['RUNNING', 'Бег'],
   ['CYCLING', 'Велоспорт'],
   ['SKIING', 'Лыжи'],
+  // Азимутная тренировка (trainingKind = AZIMUTH) всегда записывается этим видом.
+  ['ORIENTEERING', 'Спортивное ориентирование'],
 ]
+
+/** У ориентирования, как у бега, записывается каденс (runDetails). */
+export function hasRunDetails(sportType: string): boolean {
+  return sportType === 'RUNNING' || sportType === 'ORIENTEERING'
+}
 
 export function sportTypeLabel(sportType: string): string {
   return SPORT_TYPE_OPTIONS.find(([key]) => key === sportType)?.[1] ?? sportType

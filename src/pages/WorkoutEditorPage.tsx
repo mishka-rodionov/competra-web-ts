@@ -9,7 +9,7 @@ import { Loading } from '../components/Loading'
 import { TextInput } from '../components/TextInput'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { useWorkout } from '../features/diary/hooks'
-import { SKI_STYLE_OPTIONS, SPORT_TYPE_OPTIONS, WORKOUT_STATUS_OPTIONS } from '../features/diary/labels'
+import { SKI_STYLE_OPTIONS, SPORT_TYPE_OPTIONS, WORKOUT_STATUS_OPTIONS, hasRunDetails } from '../features/diary/labels'
 import { parseGpxTrackPoints } from '../lib/gpxParser'
 import { TrackCodec } from '../lib/trackCodec'
 import type { Workout } from '../types/workout'
@@ -150,7 +150,7 @@ export function WorkoutEditorPage() {
       heartRateEncoded: isCompleted ? form.heartRateEncoded : null,
       avgHeartRate: isCompleted ? form.avgHeartRate : null,
       maxHeartRate: isCompleted ? form.maxHeartRate : null,
-      runDetails: isCompleted && form.sportType === 'RUNNING' ? { cadenceSpm: form.cadenceSpm ? parseInt(form.cadenceSpm, 10) : null } : null,
+      runDetails: isCompleted && hasRunDetails(form.sportType) ? { cadenceSpm: form.cadenceSpm ? parseInt(form.cadenceSpm, 10) : null } : null,
       bikeDetails:
         isCompleted && form.sportType === 'CYCLING'
           ? {
@@ -222,7 +222,7 @@ export function WorkoutEditorPage() {
             <TextInput label="Дистанция, км" value={form.distanceKm} onChange={(v) => patch({ distanceKm: v.replace(/[^\d.]/g, '') })} />
             <TextInput label="Набор высоты, м" value={form.elevationGain} onChange={(v) => patch({ elevationGain: v.replace(/\D/g, '') })} />
 
-            {form.sportType === 'RUNNING' && (
+            {hasRunDetails(form.sportType) && (
               <TextInput label="Каденс, шаг/мин" value={form.cadenceSpm} onChange={(v) => patch({ cadenceSpm: v.replace(/\D/g, '') })} />
             )}
             {form.sportType === 'CYCLING' && (
