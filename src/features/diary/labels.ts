@@ -50,3 +50,23 @@ export function formatDistanceKm(meters: number): string {
   const rounded = Math.round(km * 10) / 10
   return `${rounded} км`
 }
+
+/** Короткое название — подписи графиков и меток календаря. */
+export function sportTypeShortLabel(sportType: string): string {
+  return sportType === 'ORIENTEERING' ? 'Ориентирование' : sportTypeLabel(sportType)
+}
+
+/**
+ * Цвет вида спорта — метки календаря, столбики «Статистики», список «По видам спорта».
+ * Те же цвета на Android (`SportTypeUi.kt`, `SportType.color()`).
+ */
+export const SPORT_COLORS: Record<string, string> = {
+  RUNNING: '#F76707',
+  CYCLING: '#1971C2',
+  SKIING: '#0C8599',
+  ORIENTEERING: '#2F9E44',
+}
+
+export function sportColor(sportType: string): string {
+  return SPORT_COLORS[sportType] ?? '#868E96'
+}

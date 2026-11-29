@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { diaryRepository } from '../api/diaryRepository'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -88,7 +88,17 @@ export function WorkoutEditorPage() {
   const isLoggedIn = useIsLoggedIn()
 
   const { data: existingWorkout, isLoading: workoutLoading } = useWorkout(workoutId ?? -1)
-  const [form, setForm] = useState<FormState>(INITIAL_FORM)
+  const [searchParams] = useSearchParams()
+  // «Запланировать на этот день» из календаря: /diary/create?date=YYYY-MM-DD&status=PLANNED.
+  const [form, setForm] = useState<FormState>(() => {
+    const date = searchParams.get('date')
+    const status = searchParams.get('status')
+    return {
+      ...INITIAL_FORM,
+      dateStr: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : INITIAL_FORM.dateStr,
+      status: status === 'PLANNED' || status === 'COMPLETED' ? status : INITIAL_FORM.status,
+    }
+  })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

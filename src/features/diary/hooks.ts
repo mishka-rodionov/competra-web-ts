@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { competitionRepository } from '../../api/competitionRepository'
 import { diaryRepository } from '../../api/diaryRepository'
 import { useIsLoggedIn } from '../../auth/useIsLoggedIn'
 
@@ -32,5 +33,22 @@ export function useTrainingCourse(id: number | null | undefined) {
       return result.data
     },
     enabled: isLoggedIn && id != null,
+  })
+}
+
+/**
+ * Соревнования, на которые зарегистрирован пользователь (`GET /event/orienteering/competitions/registered`) —
+ * флажки стартов в календаре. Тот же ключ кэша, что у «Моих стартов» в профиле.
+ */
+export function useRegisteredStarts() {
+  const isLoggedIn = useIsLoggedIn()
+  return useQuery({
+    queryKey: ['registered-competitions'],
+    queryFn: async () => {
+      const result = await competitionRepository.getRegisteredCompetitions()
+      if (result.kind === 'error') throw new Error(result.message)
+      return result.data
+    },
+    enabled: isLoggedIn,
   })
 }

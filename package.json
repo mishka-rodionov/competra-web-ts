@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:azimuth": "node scripts/check-azimuth-fixtures.ts",
+    "check:diary-stats": "node scripts/check-diary-stats.ts",
     "format": "prettier --write .",
     "preview": "vite preview"
   },

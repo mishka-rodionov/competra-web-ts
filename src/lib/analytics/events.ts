@@ -198,6 +198,16 @@ export const AnalyticsEvents = {
     name: 'diary_workout_deleted',
     params: { sport_type: sportType.toLowerCase() },
   }),
+  /** Переключено «Список | Календарь» в дневнике (mode: list / calendar). */
+  diaryViewModeChanged: (mode: 'list' | 'calendar'): AnalyticsEvent => ({
+    name: 'diary_view_mode_changed',
+    params: { mode },
+  }),
+  /** В «Статистике» выбран период (period: week / month / year). */
+  diaryStatsPeriodChanged: (period: 'week' | 'month' | 'year'): AnalyticsEvent => ({
+    name: 'diary_stats_period_changed',
+    params: { period },
+  }),
 
   // Clubs
   clubCreated: (clubId: string): AnalyticsEvent => ({ name: 'club_created', params: { club_id: clubId } }),

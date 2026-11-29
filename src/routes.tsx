@@ -11,6 +11,7 @@ import { CompetitionsPage } from './pages/CompetitionsPage'
 import { CreateClubPage } from './pages/CreateClubPage'
 import { CreateCompetitionPage } from './pages/CreateCompetitionPage'
 import { DiaryPage } from './pages/DiaryPage'
+import { DiaryStatsPage } from './pages/DiaryStatsPage'
 import { GroupMappingPage } from './pages/GroupMappingPage'
 import { GroupSplitsTablePage } from './pages/GroupSplitsTablePage'
 import { ManageCompetitionPage } from './pages/ManageCompetitionPage'
@@ -76,6 +77,7 @@ export const router = createHashRouter([
   { path: '/ratings/:id/mapping/:competitionId', element: <GroupMappingPage /> },
   { path: '/ratings/:id/athlete/:groupId/:participantKey', element: <AthleteStartsPage /> },
   { path: '/diary/create', element: <WorkoutEditorPage /> },
+  { path: '/diary/stats', element: <DiaryStatsPage /> },
   { path: '/diary/:id', element: <WorkoutDetailPage /> },
   { path: '/diary/:id/edit', element: <WorkoutEditorPage /> },
   { path: '/diary/:id/track', element: <WorkoutTrackPage /> },
