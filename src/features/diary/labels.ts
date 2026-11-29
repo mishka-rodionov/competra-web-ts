@@ -6,7 +6,42 @@ export const SPORT_TYPE_OPTIONS: [string, string][] = [
   ['SKIING', 'Лыжи'],
   // Азимутная тренировка (trainingKind = AZIMUTH) всегда записывается этим видом.
   ['ORIENTEERING', 'Спортивное ориентирование'],
+  // Без трека и дистанции.
+  ['STRENGTH', 'Сила / ОФП'],
 ]
+
+/** У вида спорта есть дистанция (у «Сила / ОФП» — нет), как `SportType.hasDistance` на Android. */
+export function hasDistance(sportType: string): boolean {
+  return sportType !== 'STRENGTH'
+}
+
+/** Тип тренировки — что за работа (`WorkoutType` на Android и в eSport). */
+export const WORKOUT_TYPE_OPTIONS: [string, string][] = [
+  ['EASY', 'Лёгкая'],
+  ['LONG', 'Длительная'],
+  ['TEMPO', 'Темповая'],
+  ['INTERVALS', 'Интервалы'],
+  ['TECHNIQUE', 'Техника / карта'],
+  ['STRENGTH', 'Сила / ОФП'],
+  ['RECOVERY', 'Восстановление'],
+  ['RACE', 'Старт'],
+  ['OTHER', 'Другое'],
+]
+
+export function workoutTypeLabel(workoutType: string): string {
+  return WORKOUT_TYPE_OPTIONS.find(([key]) => key === workoutType)?.[1] ?? workoutType
+}
+
+/** Подпись шкалы RPE 1–10 (как `rpeLabel` на Android). */
+export function rpeLabel(value: number): string {
+  if (value <= 1) return 'очень легко'
+  if (value === 2) return 'легко'
+  if (value <= 4) return 'умеренно'
+  if (value <= 6) return 'тяжеловато'
+  if (value === 7) return 'тяжело'
+  if (value <= 9) return 'очень тяжело'
+  return 'максимум'
+}
 
 /** У ориентирования, как у бега, записывается каденс (runDetails). */
 export function hasRunDetails(sportType: string): boolean {
@@ -17,6 +52,7 @@ export function sportTypeLabel(sportType: string): string {
   return SPORT_TYPE_OPTIONS.find(([key]) => key === sportType)?.[1] ?? sportType
 }
 
+/** Статус тренировки; `PLANNED` устарел (план — отдельная плановая), подпись — для старых записей. */
 export const WORKOUT_STATUS_OPTIONS: [string, string][] = [
   ['COMPLETED', 'Выполнена'],
   ['PLANNED', 'Запланирована'],
@@ -53,7 +89,9 @@ export function formatDistanceKm(meters: number): string {
 
 /** Короткое название — подписи графиков и меток календаря. */
 export function sportTypeShortLabel(sportType: string): string {
-  return sportType === 'ORIENTEERING' ? 'Ориентирование' : sportTypeLabel(sportType)
+  if (sportType === 'ORIENTEERING') return 'Ориентирование'
+  if (sportType === 'STRENGTH') return 'Сила'
+  return sportTypeLabel(sportType)
 }
 
 /**
@@ -65,6 +103,7 @@ export const SPORT_COLORS: Record<string, string> = {
   CYCLING: '#1971C2',
   SKIING: '#0C8599',
   ORIENTEERING: '#2F9E44',
+  STRENGTH: '#9C36B5',
 }
 
 export function sportColor(sportType: string): string {

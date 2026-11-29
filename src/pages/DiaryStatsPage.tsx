@@ -1,4 +1,5 @@
 import { BarElement, Chart } from 'chart.js'
+import type { ChartDataset } from 'chart.js'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, Line } from 'react-chartjs-2'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,7 +9,10 @@ import { Loading } from '../components/Loading'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { formatKm, formatTotalDuration, monthTitle, shortRangeTitle } from '../features/diary/diaryFormat'
 import { TimeInZones } from '../features/diary/HeartRateViews'
-import { useWorkouts } from '../features/diary/hooks'
+import { usePlannedSessions, useWorkouts } from '../features/diary/hooks'
+import { loadCoverageText, planProgressText, workoutsCountText } from '../features/diary/diaryFormat'
+import { planProgress } from '../lib/diaryPlan'
+import { loadBuckets, loadOf, type LoadBucket } from '../lib/trainingLoad'
 import { sportColor, sportTypeShortLabel } from '../features/diary/labels'
 import { useUserProfile } from '../features/profile/hooks'
 import { analytics } from '../lib/analytics/analytics'
@@ -72,6 +76,7 @@ export function DiaryStatsPage() {
   const isLoggedIn = useIsLoggedIn()
   const { data: allWorkouts, isLoading, isError, error } = useWorkouts()
   const { data: profile } = useUserProfile()
+  const { data: plannedSessions } = usePlannedSessions()
   const todayDate = today()
   const currentYear = Number(todayDate.slice(0, 4))
   const [period, setPeriod] = useState<DiaryPeriod>(() => periodOf('MONTH', todayDate))
@@ -90,6 +95,7 @@ export function DiaryStatsPage() {
       (a, b) => (SPORT_ORDER.indexOf(a) + 1 || 99) - (SPORT_ORDER.indexOf(b) + 1 || 99),
     )
     const bySport = sport ? workouts.filter((w) => w.sportType === sport) : workouts
+    const sessions = (plannedSessions ?? []).filter((s) => !sport || s.sportType === sport)
     const isYear = period.type === 'YEAR'
     const year = Number(period.range.start.slice(0, 4))
     return {
@@ -99,8 +105,11 @@ export function DiaryStatsPage() {
       buckets: volumeBuckets(bySport, period),
       cumulative: isYear ? cumulativeVolume(bySport, year) : null,
       previousCumulative: isYear ? cumulativeVolume(bySport, year - 1) : null,
+      loadBuckets: loadBuckets(bySport, sessions, period),
+      load: loadOf(workoutsIn(bySport, period.range), zones),
+      plan: planProgress(sessions, bySport, period.range),
     }
-  }, [allWorkouts, period, sport, zones])
+  }, [allWorkouts, plannedSessions, period, sport, zones])
 
   if (!isLoggedIn) return <AuthFlow onLoginSuccess={() => {}} />
 
@@ -108,12 +117,19 @@ export function DiaryStatsPage() {
 
   function selectPeriodType(type: DiaryPeriodType) {
     if (type === period.type) return
-    analytics.trackEvent(AnalyticsEvents.diaryStatsPeriodChanged(type.toLowerCase() as 'week' | 'month' | 'year'))
+    analytics.trackEvent(
+      AnalyticsEvents.diaryStatsPeriodChanged(type.toLowerCase() as 'week' | 'month' | 'year'),
+    )
     setPeriod(periodOf(type, todayDate))
   }
 
   const { summary, previous, buckets } = computed
-  const previousLabel = period.type === 'WEEK' ? 'к прошлой неделе' : period.type === 'MONTH' ? 'к прошлому месяцу' : 'к прошлому году'
+  const previousLabel =
+    period.type === 'WEEK'
+      ? 'к прошлой неделе'
+      : period.type === 'MONTH'
+        ? 'к прошлому месяцу'
+        : 'к прошлому году'
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
@@ -139,7 +155,12 @@ export function DiaryStatsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Прошлый период" onClick={() => setPeriod(shiftPeriod(period, -1))} className="rounded-md px-3 py-1 text-lg hover:bg-surface-variant">
+          <button
+            type="button"
+            aria-label="Прошлый период"
+            onClick={() => setPeriod(shiftPeriod(period, -1))}
+            className="rounded-md px-3 py-1 text-lg hover:bg-surface-variant"
+          >
             ‹
           </button>
           <span className="flex-1 text-center text-base font-medium">{periodTitle(period, currentYear)}</span>
@@ -167,7 +188,10 @@ export function DiaryStatsPage() {
                 </Chip>
                 {computed.available.map((s) => (
                   <Chip key={s} selected={sport === s} onClick={() => setSport(s)}>
-                    <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: sportColor(s) }} />
+                    <span
+                      className="inline-block h-2 w-2 rounded-full"
+                      style={{ backgroundColor: sportColor(s) }}
+                    />
                     {sportTypeShortLabel(s)}
                   </Chip>
                 ))}
@@ -175,13 +199,35 @@ export function DiaryStatsPage() {
             )}
 
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-              <Tile label="Тренировок" value={`${summary.workoutsCount}`} change={percentChange(summary.workoutsCount, previous.workoutsCount)} previousLabel={previousLabel} />
-              <Tile label="Время" value={formatTotalDuration(summary.durationSeconds)} change={percentChange(summary.durationSeconds, previous.durationSeconds)} previousLabel={previousLabel} />
-              <Tile label="Дистанция" value={formatKm(summary.distanceMeters)} change={percentChange(summary.distanceMeters, previous.distanceMeters)} previousLabel={previousLabel} />
-              <Tile label="Набор высоты" value={`${summary.elevationGainMeters} м`} change={percentChange(summary.elevationGainMeters, previous.elevationGainMeters)} previousLabel={previousLabel} />
+              <Tile
+                label="Тренировок"
+                value={`${summary.workoutsCount}`}
+                change={percentChange(summary.workoutsCount, previous.workoutsCount)}
+                previousLabel={previousLabel}
+              />
+              <Tile
+                label="Время"
+                value={formatTotalDuration(summary.durationSeconds)}
+                change={percentChange(summary.durationSeconds, previous.durationSeconds)}
+                previousLabel={previousLabel}
+              />
+              <Tile
+                label="Дистанция"
+                value={formatKm(summary.distanceMeters)}
+                change={percentChange(summary.distanceMeters, previous.distanceMeters)}
+                previousLabel={previousLabel}
+              />
+              <Tile
+                label="Набор высоты"
+                value={`${summary.elevationGainMeters} м`}
+                change={percentChange(summary.elevationGainMeters, previous.elevationGainMeters)}
+                previousLabel={previousLabel}
+              />
             </div>
 
-            {summary.workoutsCount === 0 && <p className="text-sm text-on-surface-variant">В этом периоде нет выполненных тренировок</p>}
+            {summary.workoutsCount === 0 && (
+              <p className="text-sm text-on-surface-variant">В этом периоде нет выполненных тренировок</p>
+            )}
 
             <Section title="Объём">
               <div className="mb-2 inline-flex overflow-hidden rounded-full border border-outline">
@@ -201,8 +247,37 @@ export function DiaryStatsPage() {
                   </button>
                 ))}
               </div>
-              <VolumeChart buckets={buckets} periodType={period.type} metric={metric} />
+              <VolumeChart
+                buckets={buckets}
+                periodType={period.type}
+                metric={metric}
+                planned={computed.loadBuckets}
+              />
+              {planProgressText(computed.plan) && (
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  {planProgressText(computed.plan)}
+                  <br />
+                  План — контур, факт — заливка
+                </p>
+              )}
             </Section>
+
+            {computed.load.workoutsCount > 0 && (
+              <Section title={period.type === 'WEEK' ? 'Нагрузка по дням' : 'Нагрузка по неделям'}>
+                <LoadChart buckets={computed.loadBuckets} periodType={period.type} />
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  {computed.load.workoutsWithRpe > 0
+                    ? `sRPE (RPE × минуты): ${computed.load.sessionRpe} · ${loadCoverageText(computed.load)}`
+                    : 'Поставьте RPE после тренировок — нагрузка считается по оценке «Как тяжело было?»'}
+                </p>
+                {computed.load.trimp != null && computed.load.workoutsWithHeartRate > 0 && (
+                  <p className="text-sm text-on-surface-variant">
+                    TRIMP по пульсу: {computed.load.trimp} · по {computed.load.workoutsWithHeartRate} из{' '}
+                    {workoutsCountText(computed.load.workoutsCount)} с пульсом
+                  </p>
+                )}
+              </Section>
+            )}
 
             {Object.keys(summary.bySport).length > 0 && (
               <Section title="По видам спорта">
@@ -211,11 +286,15 @@ export function DiaryStatsPage() {
                     .sort(([, a], [, b]) => b.durationSeconds - a.durationSeconds)
                     .map(([s, t]) => (
                       <li key={s} className="flex items-center gap-2 text-sm">
-                        <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: sportColor(s) }} />
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: sportColor(s) }}
+                        />
                         <span className="flex-1">{sportTypeShortLabel(s)}</span>
                         <span>
                           {formatTotalDuration(t.durationSeconds)}
-                          {summary.durationSeconds > 0 && ` · ${Math.round((t.durationSeconds * 100) / summary.durationSeconds)} %`}
+                          {summary.durationSeconds > 0 &&
+                            ` · ${Math.round((t.durationSeconds * 100) / summary.durationSeconds)} %`}
                         </span>
                       </li>
                     ))}
@@ -246,8 +325,16 @@ export function DiaryStatsPage() {
             {computed.cumulative && computed.previousCumulative && (
               <Section title="С начала года">
                 <CumulativeChart
-                  current={metric === 'time' ? computed.cumulative.durationSeconds : computed.cumulative.distanceMeters}
-                  previous={metric === 'time' ? computed.previousCumulative.durationSeconds : computed.previousCumulative.distanceMeters}
+                  current={
+                    metric === 'time'
+                      ? computed.cumulative.durationSeconds
+                      : computed.cumulative.distanceMeters
+                  }
+                  previous={
+                    metric === 'time'
+                      ? computed.previousCumulative.durationSeconds
+                      : computed.previousCumulative.distanceMeters
+                  }
                   shownDays={
                     period.range.start.slice(0, 4) === todayDate.slice(0, 4)
                       ? rangeDays({ start: period.range.start, end: todayDate }).length
@@ -265,7 +352,15 @@ export function DiaryStatsPage() {
   )
 }
 
-function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+function Chip({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
@@ -277,7 +372,17 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
   )
 }
 
-function Tile({ label, value, change, previousLabel }: { label: string; value: string; change: number | null; previousLabel: string }) {
+function Tile({
+  label,
+  value,
+  change,
+  previousLabel,
+}: {
+  label: string
+  value: string
+  change: number | null
+  previousLabel: string
+}) {
   return (
     <div className="flex flex-col rounded-lg bg-surface-variant p-3">
       <span className="text-xs text-on-surface-variant">{label}</span>
@@ -302,41 +407,85 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Столбики объёма, разбитые по цветам видов спорта. */
-function VolumeChart({ buckets, periodType, metric }: { buckets: ReturnType<typeof volumeBuckets>; periodType: DiaryPeriodType; metric: Metric }) {
+/** Подписи корзин: дни недели, числа понедельников месяца или буквы месяцев года. */
+function bucketLabels(ranges: { start: string }[], periodType: DiaryPeriodType): string[] {
+  return ranges.map((r, i) => {
+    if (periodType === 'WEEK') return WEEKDAY_SHORT[i]
+    if (periodType === 'MONTH') return String(Number(r.start.slice(8)))
+    // Год: буква месяца у первой недели месяца (по понедельнику) — неделя 1 января может относиться к прошлому году.
+    const month = r.start.slice(5, 7)
+    return i === 0 || ranges[i - 1].start.slice(5, 7) !== month ? MONTH_LETTERS[Number(month) - 1] : ''
+  })
+}
+
+/** Столбики объёма, разбитые по цветам видов спорта; план (сумма целей плановых) — контуром поверх. */
+function VolumeChart({
+  buckets,
+  periodType,
+  metric,
+  planned,
+}: {
+  buckets: ReturnType<typeof volumeBuckets>
+  periodType: DiaryPeriodType
+  metric: Metric
+  planned: LoadBucket[]
+}) {
   const { data, options } = useMemo(() => {
-    const labels = buckets.map((b, i) => {
-      if (periodType === 'WEEK') return WEEKDAY_SHORT[i]
-      if (periodType === 'MONTH') return String(Number(b.range.start.slice(8)))
-      // Год: буква месяца у первой недели месяца (по понедельнику) — неделя 1 января может относиться к прошлому году.
-      const month = b.range.start.slice(5, 7)
-      return i === 0 || buckets[i - 1].range.start.slice(5, 7) !== month ? MONTH_LETTERS[Number(month) - 1] : ''
-    })
+    const labels = bucketLabels(
+      buckets.map((b) => b.range),
+      periodType,
+    )
+    const planValues = planned.map((p) =>
+      metric === 'time' ? p.plannedDurationSeconds : p.plannedDistanceMeters,
+    )
+    const hasPlan = planValues.some((v) => v > 0)
     const sports = [...new Set(buckets.flatMap((b) => Object.keys(b.bySport)))].sort(
       (a, b) => (SPORT_ORDER.indexOf(a) + 1 || 99) - (SPORT_ORDER.indexOf(b) + 1 || 99),
     )
     return {
       data: {
         labels,
-        datasets: sports.map((s) => ({
-          label: sportTypeShortLabel(s),
-          data: buckets.map((b) => axisValue(b.bySport[s] ? metricValue(b.bySport[s], metric) : 0, metric)),
-          backgroundColor: sportColor(s),
-          borderRadius: 3,
-          stack: 'volume',
-        })),
+        datasets: [
+          ...sports.map((s): ChartDataset<'bar', number[]> => ({
+            label: sportTypeShortLabel(s),
+            data: buckets.map((b) => axisValue(b.bySport[s] ? metricValue(b.bySport[s], metric) : 0, metric)),
+            backgroundColor: sportColor(s),
+            borderRadius: 3,
+            stack: 'volume',
+            // Факт и план — в одном месте категории: контур плана накрывает столбик факта.
+            grouped: false,
+          })),
+          ...(hasPlan
+            ? [
+                {
+                  label: 'План',
+                  data: planValues.map((v) => axisValue(v, metric)),
+                  backgroundColor: 'transparent',
+                  borderColor: '#495057',
+                  borderWidth: 1.5,
+                  borderRadius: 3,
+                  // Своя стопка: контур плана начинается с нуля и рисуется поверх факта.
+                  stack: 'plan',
+                  grouped: false,
+                  order: -1,
+                } satisfies ChartDataset<'bar', number[]>,
+              ]
+            : []),
+        ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         animation: false as const,
         plugins: {
-          legend: { display: sports.length > 1, position: 'bottom' as const },
+          legend: { display: sports.length > 1 || hasPlan, position: 'bottom' as const },
           tooltip: {
             callbacks: {
               title: (items: { dataIndex: number }[]) => {
                 const b = buckets[items[0]?.dataIndex ?? 0]
-                return b ? `${shortRangeTitle(b.range, Number(b.range.start.slice(0, 4)))} · ${formatMetric(metricValue(bucketTotal(b), metric), metric)}` : ''
+                return b
+                  ? `${shortRangeTitle(b.range, Number(b.range.start.slice(0, 4)))} · ${formatMetric(metricValue(bucketTotal(b), metric), metric)}`
+                  : ''
               },
               label: (item: { dataset: { label?: string }; raw: unknown }) =>
                 `${item.dataset.label}: ${formatMetric(Math.round(Number(item.raw) * (metric === 'time' ? 3600 : 1000)), metric)}`,
@@ -345,13 +494,71 @@ function VolumeChart({ buckets, periodType, metric }: { buckets: ReturnType<type
         },
         scales: {
           x: { stacked: true, grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0 } },
-          y: { stacked: true, beginAtZero: true, title: { display: true, text: metric === 'time' ? 'ч' : 'км' } },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            title: { display: true, text: metric === 'time' ? 'ч' : 'км' },
+          },
         },
       },
     }
-  }, [buckets, periodType, metric])
+  }, [buckets, periodType, metric, planned])
   return (
     <div className="h-56">
+      <Bar data={data} options={options} />
+    </div>
+  )
+}
+
+/** Столбики нагрузки sRPE по тем же корзинам, что и объём. */
+function LoadChart({ buckets, periodType }: { buckets: LoadBucket[]; periodType: DiaryPeriodType }) {
+  const { data, options } = useMemo(
+    () => ({
+      data: {
+        labels: bucketLabels(
+          buckets.map((b) => b.range),
+          periodType,
+        ),
+        datasets: [
+          {
+            label: 'sRPE',
+            data: buckets.map((b) => b.load.sessionRpe),
+            backgroundColor: '#7048E8',
+            borderRadius: 3,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false as const,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items: { dataIndex: number }[]) => {
+                const b = buckets[items[0]?.dataIndex ?? 0]
+                return b ? shortRangeTitle(b.range, Number(b.range.start.slice(0, 4))) : ''
+              },
+              label: (item: { dataIndex: number }) => {
+                const b = buckets[item.dataIndex]
+                return b
+                  ? `sRPE ${b.load.sessionRpe} · по ${b.load.workoutsWithRpe} из ${b.load.workoutsCount}`
+                  : ''
+              },
+            },
+          },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0 } },
+          y: { beginAtZero: true },
+        },
+      },
+    }),
+    [buckets, periodType],
+  )
+  return (
+    <div className="h-44">
       <Bar data={data} options={options} />
     </div>
   )

@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "check:azimuth": "node scripts/check-azimuth-fixtures.ts",
     "check:diary-stats": "node scripts/check-diary-stats.ts",
+    "check:diary-load": "node scripts/check-diary-load.ts",
     "format": "prettier --write .",
     "preview": "vite preview"
   },

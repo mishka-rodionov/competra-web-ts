@@ -30,6 +30,7 @@ import { RatingsSearchPage } from './pages/RatingsSearchPage'
 import { ScoreGraphPage } from './pages/ScoreGraphPage'
 import { TeamDetailPage } from './pages/TeamDetailPage'
 import { WorkoutDetailPage } from './pages/WorkoutDetailPage'
+import { PlannedSessionEditorPage } from './pages/PlannedSessionEditorPage'
 import { WorkoutEditorPage } from './pages/WorkoutEditorPage'
 import { WorkoutTrackPage } from './pages/WorkoutTrackPage'
 
@@ -78,6 +79,8 @@ export const router = createHashRouter([
   { path: '/ratings/:id/athlete/:groupId/:participantKey', element: <AthleteStartsPage /> },
   { path: '/diary/create', element: <WorkoutEditorPage /> },
   { path: '/diary/stats', element: <DiaryStatsPage /> },
+  { path: '/diary/plan/create', element: <PlannedSessionEditorPage /> },
+  { path: '/diary/plan/:id/edit', element: <PlannedSessionEditorPage /> },
   { path: '/diary/:id', element: <WorkoutDetailPage /> },
   { path: '/diary/:id/edit', element: <WorkoutEditorPage /> },
   { path: '/diary/:id/track', element: <WorkoutTrackPage /> },

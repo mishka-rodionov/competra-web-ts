@@ -11,10 +11,23 @@ import {
   type LocalDate,
 } from '../../lib/diaryStats'
 import type { OrienteeringCompetition } from '../../types/competition'
+import type { PlannedSession } from '../../types/plannedSession'
 import type { Workout } from '../../types/workout'
-import { WEEKDAY_SHORT, dayTitle, formatKm, formatTotalDuration, monthTitle, shortRangeTitle, totalsSummaryText } from './diaryFormat'
+import { linkedWorkouts, plannedSessionStatus, plannedSessionsByDay, planProgress } from '../../lib/diaryPlan'
+import {
+  WEEKDAY_SHORT,
+  dayTitle,
+  formatKm,
+  formatTotalDuration,
+  monthTitle,
+  plannedTitle,
+  shortRangeTitle,
+  totalsSummaryText,
+} from './diaryFormat'
 import { sportTypeShortLabel } from './labels'
+import { PlannedMark, PlannedSessionCard } from './PlanViews'
 import { SportMark, WorkoutCard } from './WorkoutCard'
+import { weekPlanLines } from './weekPlan'
 
 const MAX_MARKS = 3
 
@@ -34,12 +47,20 @@ interface Props {
   onSelectDate: (date: LocalDate) => void
   onOpenWorkout: (id: number) => void
   onOpenStart: (competitionId: string) => void
-  onAddOnDay: (date: LocalDate, status: 'PLANNED' | 'COMPLETED') => void
+  /** «Запланировать на этот день» (isPast = false) / «Добавить тренировку за этот день» (isPast = true). */
+  onAddOnDay: (date: LocalDate, isPast: boolean) => void
+  plannedSessions: PlannedSession[]
+  onOpenPlanned: (id: number) => void
+  onRecordPlanned: (id: number) => void
 }
 
 /** Короткая строка тренировки для широкой ячейки: «Бег 10,0 км» или «Лыжи 1 ч 30 мин». */
 function workoutLine(w: Workout): string {
-  const value = w.distanceMeters ? formatKm(w.distanceMeters) : w.durationSeconds ? formatTotalDuration(w.durationSeconds) : ''
+  const value = w.distanceMeters
+    ? formatKm(w.distanceMeters)
+    : w.durationSeconds
+      ? formatTotalDuration(w.durationSeconds)
+      : ''
   return `${sportTypeShortLabel(w.sportType)}${value ? ` ${value}` : ''}`
 }
 
@@ -58,12 +79,26 @@ export function DiaryCalendar({
   onOpenWorkout,
   onOpenStart,
   onAddOnDay,
+  plannedSessions,
+  onOpenPlanned,
+  onRecordPlanned,
 }: Props) {
   const byDay = useMemo(() => workoutsByDay(workouts), [workouts])
+  const plannedByDay = useMemo(() => plannedSessionsByDay(plannedSessions), [plannedSessions])
+  const linked = useMemo(() => linkedWorkouts(workouts), [workouts])
+  // Выполненная плановая видна закрашенной меткой своей тренировки — контур не дублируем.
+  const openPlannedOn = (date: LocalDate) =>
+    (plannedByDay.get(date) ?? [])
+      .map((s) => ({ s, status: plannedSessionStatus(s, linked.get(s.id), todayDate) }))
+      .filter((x) => x.status !== 'DONE')
   const startsByDay = useMemo(() => {
     const result = new Map<LocalDate, OrienteeringCompetition[]>()
     for (const s of starts) {
-      for (const day of competitionDays(s.competition.startDate, s.competition.endDate, s.competition.timeZoneId)) {
+      for (const day of competitionDays(
+        s.competition.startDate,
+        s.competition.endDate,
+        s.competition.timeZoneId,
+      )) {
         result.set(day, [...(result.get(day) ?? []), s])
       }
     }
@@ -76,21 +111,36 @@ export function DiaryCalendar({
   const selectedWeekTotals = totalsOf(workoutsIn(workouts, selectedWeek))
   const dayWorkouts = byDay.get(selectedDate) ?? []
   const dayStarts = startsByDay.get(selectedDate) ?? []
+  const dayPlanned = plannedByDay.get(selectedDate) ?? []
   const isPast = selectedDate < todayDate
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <button type="button" aria-label="Предыдущий месяц" onClick={() => onMonthChange(shiftMonth(month, -1))} className="rounded-md px-3 py-1 text-lg text-fg hover:bg-surface-variant">
+        <button
+          type="button"
+          aria-label="Предыдущий месяц"
+          onClick={() => onMonthChange(shiftMonth(month, -1))}
+          className="rounded-md px-3 py-1 text-lg text-fg hover:bg-surface-variant"
+        >
           ‹
         </button>
         <h2 className="flex-1 text-center text-base font-medium text-fg">{monthTitle(month)}</h2>
         {month !== currentMonth && (
-          <button type="button" onClick={() => onSelectDate(todayDate)} className="rounded-md px-2 py-1 text-sm text-primary">
+          <button
+            type="button"
+            onClick={() => onSelectDate(todayDate)}
+            className="rounded-md px-2 py-1 text-sm text-primary"
+          >
             Сегодня
           </button>
         )}
-        <button type="button" aria-label="Следующий месяц" onClick={() => onMonthChange(shiftMonth(month, 1))} className="rounded-md px-3 py-1 text-lg text-fg hover:bg-surface-variant">
+        <button
+          type="button"
+          aria-label="Следующий месяц"
+          onClick={() => onMonthChange(shiftMonth(month, 1))}
+          className="rounded-md px-3 py-1 text-lg text-fg hover:bg-surface-variant"
+        >
           ›
         </button>
       </div>
@@ -105,9 +155,12 @@ export function DiaryCalendar({
 
         {weeks.map((week) => {
           const weekTotals = totalsOf(workoutsIn(workouts, week))
+          const weekPlan = planProgress(plannedSessions, workouts, week)
           return [
             ...rangeDays(week).map((date) => {
               const items = byDay.get(date) ?? []
+              const planned = openPlannedOn(date)
+              const marks = items.length + planned.length
               const inMonth = date.slice(0, 7) === month
               const isSelected = date === selectedDate
               const isToday = date === todayDate
@@ -120,32 +173,60 @@ export function DiaryCalendar({
                   className={[
                     'relative flex h-14 flex-col items-center rounded-md p-1 text-left md:h-24 md:items-stretch',
                     inMonth ? '' : 'opacity-40',
-                    isSelected ? 'bg-primary-container text-on-primary-container' : 'hover:bg-surface-variant',
+                    isSelected
+                      ? 'bg-primary-container text-on-primary-container'
+                      : 'hover:bg-surface-variant',
                     isToday ? 'ring-2 ring-primary ring-inset' : '',
                   ].join(' ')}
                 >
-                  <span className={`text-sm ${isToday ? 'font-bold' : ''} md:text-xs`}>{Number(date.slice(8))}</span>
+                  <span className={`text-sm ${isToday ? 'font-bold' : ''} md:text-xs`}>
+                    {Number(date.slice(8))}
+                  </span>
                   {hasStart && (
                     <span className="absolute top-0.5 right-1 text-xs text-error" title="Старт">
                       ⚑
                     </span>
                   )}
-                  {items.length > 0 && (
+                  {marks > 0 && (
                     <>
                       <span className="mt-auto flex items-center gap-0.5 pb-1 md:hidden">
                         {items.slice(0, MAX_MARKS).map((w) => (
-                          <SportMark key={w.id} sportType={w.sportType} planned={w.status === 'PLANNED'} size={7} />
+                          <SportMark
+                            key={w.id}
+                            sportType={w.sportType}
+                            planned={w.status === 'PLANNED'}
+                            size={7}
+                          />
                         ))}
-                        {items.length > MAX_MARKS && <span className="text-[10px] text-on-surface-variant">+{items.length - MAX_MARKS}</span>}
+                        {planned.slice(0, Math.max(0, MAX_MARKS - items.length)).map(({ s, status }) => (
+                          <PlannedMark key={`p${s.id}`} session={s} status={status} size={7} />
+                        ))}
+                        {marks > MAX_MARKS && (
+                          <span className="text-[10px] text-on-surface-variant">+{marks - MAX_MARKS}</span>
+                        )}
                       </span>
                       <span className="mt-1 hidden flex-col gap-0.5 md:flex">
                         {items.slice(0, MAX_MARKS).map((w) => (
-                          <span key={w.id} className="flex items-center gap-1 truncate text-[11px] leading-tight">
+                          <span
+                            key={w.id}
+                            className="flex items-center gap-1 truncate text-[11px] leading-tight"
+                          >
                             <SportMark sportType={w.sportType} planned={w.status === 'PLANNED'} size={6} />
                             <span className="truncate">{workoutLine(w)}</span>
                           </span>
                         ))}
-                        {items.length > MAX_MARKS && <span className="text-[10px] text-on-surface-variant">+{items.length - MAX_MARKS}</span>}
+                        {planned.slice(0, Math.max(0, MAX_MARKS - items.length)).map(({ s, status }) => (
+                          <span
+                            key={`p${s.id}`}
+                            className={`flex items-center gap-1 truncate text-[11px] leading-tight ${status === 'MISSED' ? 'text-on-surface-variant line-through' : ''}`}
+                          >
+                            <PlannedMark session={s} status={status} size={6} />
+                            <span className="truncate">{plannedTitle(s)}</span>
+                          </span>
+                        ))}
+                        {marks > MAX_MARKS && (
+                          <span className="text-[10px] text-on-surface-variant">+{marks - MAX_MARKS}</span>
+                        )}
                       </span>
                     </>
                   )}
@@ -159,9 +240,19 @@ export function DiaryCalendar({
               {weekTotals.workoutsCount > 0 ? (
                 <>
                   <span className="font-medium text-fg">{weekTotals.workoutsCount} тр.</span>
-                  {weekTotals.durationSeconds > 0 && <span>{formatTotalDuration(weekTotals.durationSeconds)}</span>}
+                  {weekTotals.durationSeconds > 0 && (
+                    <span>{formatTotalDuration(weekTotals.durationSeconds)}</span>
+                  )}
                   {weekTotals.distanceMeters > 0 && <span>{formatKm(weekTotals.distanceMeters)}</span>}
+                  {weekPlan.plannedCount > 0 && (
+                    <span>
+                      план {weekPlan.doneCount}/{weekPlan.plannedCount}
+                      {weekPlan.percent != null ? ` · ${weekPlan.percent} %` : ''}
+                    </span>
+                  )}
                 </>
+              ) : weekPlan.plannedCount > 0 ? (
+                <span>план 0/{weekPlan.plannedCount}</span>
               ) : (
                 <span>—</span>
               )}
@@ -173,9 +264,24 @@ export function DiaryCalendar({
       <div>
         <div className="text-sm font-medium text-fg">Неделя {shortRangeTitle(selectedWeek, currentYear)}</div>
         <div className="text-sm text-on-surface-variant">{totalsSummaryText(selectedWeekTotals)}</div>
+        {weekPlanLines(plannedSessions, workouts, selectedWeek).map((line) => (
+          <div key={line} className="text-sm text-on-surface-variant">
+            {line}
+          </div>
+        ))}
       </div>
 
       <h3 className="text-base font-medium text-fg">{dayTitle(selectedDate, todayDate)}</h3>
+      {dayPlanned.map((s) => (
+        <PlannedSessionCard
+          key={`p${s.id}`}
+          session={s}
+          status={plannedSessionStatus(s, linked.get(s.id), todayDate)}
+          linked={linked.get(s.id)}
+          onOpen={() => onOpenPlanned(s.id)}
+          onRecord={() => onRecordPlanned(s.id)}
+        />
+      ))}
       {dayWorkouts.map((w) => (
         <WorkoutCard key={w.id} workout={w} onClick={() => onOpenWorkout(w.id)} />
       ))}
@@ -193,12 +299,12 @@ export function DiaryCalendar({
           </span>
         </button>
       ))}
-      {dayWorkouts.length === 0 && dayStarts.length === 0 && isPast && (
+      {dayWorkouts.length === 0 && dayStarts.length === 0 && dayPlanned.length === 0 && isPast && (
         <span className="text-sm text-on-surface-variant">В этот день тренировок нет</span>
       )}
       <button
         type="button"
-        onClick={() => onAddOnDay(selectedDate, isPast ? 'COMPLETED' : 'PLANNED')}
+        onClick={() => onAddOnDay(selectedDate, isPast)}
         className="rounded-md border border-outline px-3 py-2 text-sm text-fg"
       >
         + {isPast ? 'Добавить тренировку за этот день' : 'Запланировать на этот день'}

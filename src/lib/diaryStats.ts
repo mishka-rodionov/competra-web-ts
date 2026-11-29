@@ -36,8 +36,12 @@ export interface StatsWorkout {
   distanceMeters: number | null
   elevationGainMeters: number | null
   heartRateEncoded?: string | null
-  /** На сервере тренировки удаляются насовсем; поле — для общих примеров с Android. */
+  /** Надгробие удалённой тренировки (веб их не запрашивает); поле — для общих примеров с Android. */
   isDeleted?: boolean
+  /** Серверный id плановой, по которой выполнена тренировка. */
+  plannedSessionId?: number | null
+  /** Субъективная тяжесть 1–10. */
+  rpe?: number | null
 }
 
 export interface SportTotals {
@@ -78,9 +82,14 @@ export interface DiaryListGroups<W extends StatsWorkout = StatsWorkout> {
 }
 
 /** Порядок видов спорта — как enum `SportType` на Android. */
-export const SPORT_ORDER = ['RUNNING', 'CYCLING', 'SKIING', 'ORIENTEERING']
+export const SPORT_ORDER = ['RUNNING', 'CYCLING', 'SKIING', 'ORIENTEERING', 'STRENGTH']
 
-export const EMPTY_TOTALS: SportTotals = { workoutsCount: 0, durationSeconds: 0, distanceMeters: 0, elevationGainMeters: 0 }
+export const EMPTY_TOTALS: SportTotals = {
+  workoutsCount: 0,
+  durationSeconds: 0,
+  distanceMeters: 0,
+  elevationGainMeters: 0,
+}
 
 // ====== Даты ======
 
@@ -176,7 +185,12 @@ export function localDateOf(ms: number, timeZone?: string): LocalDate {
   const key = timeZone ?? ''
   let formatter = formatters.get(key)
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
     formatters.set(key, formatter)
   }
   return formatter.format(new Date(ms))
@@ -239,7 +253,10 @@ export function totalsBySport(workouts: StatsWorkout[]): Record<string, SportTot
     list.push(w)
     grouped.set(w.sportType, list)
   }
-  const keys = [...SPORT_ORDER.filter((s) => grouped.has(s)), ...[...grouped.keys()].filter((s) => !SPORT_ORDER.includes(s))]
+  const keys = [
+    ...SPORT_ORDER.filter((s) => grouped.has(s)),
+    ...[...grouped.keys()].filter((s) => !SPORT_ORDER.includes(s)),
+  ]
   const result: Record<string, SportTotals> = {}
   for (const key of keys) result[key] = totalsOf(grouped.get(key)!)
   return result
@@ -272,7 +289,11 @@ export function summarize(workouts: StatsWorkout[], zones: HeartRateZones | null
   }
 }
 
-export function workoutsIn<W extends StatsWorkout>(workouts: W[], range: LocalDateRange, timeZone?: string): W[] {
+export function workoutsIn<W extends StatsWorkout>(
+  workouts: W[],
+  range: LocalDateRange,
+  timeZone?: string,
+): W[] {
   return workouts.filter((w) => {
     const date = workoutLocalDate(w, timeZone)
     return date != null && inRange(date, range)
@@ -287,23 +308,12 @@ export function bucketTotal(bucket: VolumeBucket): SportTotals {
  * Корзины объёма: семь дней недели; недели месяца, обрезанные по его дням; недели года, чей
  * понедельник в этом году, целиком (неделя на границе года — году своего понедельника).
  */
-export function volumeBuckets(workouts: StatsWorkout[], period: DiaryPeriod, timeZone?: string): VolumeBucket[] {
-  let ranges: LocalDateRange[]
-  if (period.type === 'WEEK') {
-    ranges = rangeDays(period.range).map((d) => ({ start: d, end: d }))
-  } else if (period.type === 'MONTH') {
-    ranges = monthGrid(period.range.start.slice(0, 7))
-      .map((w) => intersect(w, period.range))
-      .filter((r): r is LocalDateRange => r != null)
-  } else {
-    const jan1 = period.range.start
-    let monday = addDays(jan1, (8 - isoDayOfWeek(jan1)) % 7)
-    ranges = []
-    while (monday <= period.range.end) {
-      ranges.push(weekOf(monday))
-      monday = addDays(monday, 7)
-    }
-  }
+export function volumeBuckets(
+  workouts: StatsWorkout[],
+  period: DiaryPeriod,
+  timeZone?: string,
+): VolumeBucket[] {
+  const ranges = bucketRanges(period)
   const byDay = new Map<LocalDate, StatsWorkout[]>()
   for (const w of workouts.filter(isCountedInStats)) {
     const date = workoutLocalDate(w, timeZone) as LocalDate
@@ -311,11 +321,39 @@ export function volumeBuckets(workouts: StatsWorkout[], period: DiaryPeriod, tim
     list.push(w)
     byDay.set(date, list)
   }
-  return ranges.map((range) => ({ range, bySport: totalsBySport(rangeDays(range).flatMap((d) => byDay.get(d) ?? [])) }))
+  return ranges.map((range) => ({
+    range,
+    bySport: totalsBySport(rangeDays(range).flatMap((d) => byDay.get(d) ?? [])),
+  }))
+}
+
+/**
+ * Дни корзин графика периода — общие для объёма (`volumeBuckets`) и нагрузки (`loadBuckets` в
+ * `trainingLoad.ts`): дни недели, недели месяца (обрезанные по месяцу) или недели года целиком.
+ */
+export function bucketRanges(period: DiaryPeriod): LocalDateRange[] {
+  if (period.type === 'WEEK') return rangeDays(period.range).map((d) => ({ start: d, end: d }))
+  if (period.type === 'MONTH') {
+    return monthGrid(period.range.start.slice(0, 7))
+      .map((w) => intersect(w, period.range))
+      .filter((r): r is LocalDateRange => r != null)
+  }
+  const jan1 = period.range.start
+  let monday = addDays(jan1, (8 - isoDayOfWeek(jan1)) % 7)
+  const ranges: LocalDateRange[] = []
+  while (monday <= period.range.end) {
+    ranges.push(weekOf(monday))
+    monday = addDays(monday, 7)
+  }
+  return ranges
 }
 
 /** Накопительный объём года по дням: индекс — день года − 1. */
-export function cumulativeVolume(workouts: StatsWorkout[], year: number, timeZone?: string): CumulativeVolume {
+export function cumulativeVolume(
+  workouts: StatsWorkout[],
+  year: number,
+  timeZone?: string,
+): CumulativeVolume {
   const range = yearOf(`${String(year).padStart(4, '0')}-01-01`)
   const days = dayCount(range)
   const duration = new Array<number>(days).fill(0)
@@ -339,7 +377,11 @@ export function percentChange(current: number, previous: number): number | null 
 }
 
 /** Список по неделям: «Запланировано» (сегодня и позже) сверху, затем недели, новые сверху. */
-export function groupByWeeks<W extends StatsWorkout>(workouts: W[], todayDate: LocalDate, timeZone?: string): DiaryListGroups<W> {
+export function groupByWeeks<W extends StatsWorkout>(
+  workouts: W[],
+  todayDate: LocalDate,
+  timeZone?: string,
+): DiaryListGroups<W> {
   const visible = workouts.filter((w) => !w.isDeleted && w.status !== 'IN_PROGRESS')
   const upcoming: W[] = []
   const undated: W[] = []

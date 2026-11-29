@@ -14,7 +14,10 @@ export interface SkiDetails {
   style: string | null
 }
 
-/** sportType: "RUNNING" | "CYCLING" | "SKIING" | "ORIENTEERING". status: "PLANNED" | "COMPLETED" (веб не использует IN_PROGRESS). */
+/**
+ * sportType: "RUNNING" | "CYCLING" | "SKIING" | "ORIENTEERING" | "STRENGTH". status: "COMPLETED" (веб не использует
+ * IN_PROGRESS; "PLANNED" устарел — план теперь `PlannedSession`, старые PLANNED сервер перевёл в плановые).
+ */
 export interface Workout {
   id: number
   sportType: string
@@ -40,6 +43,14 @@ export interface Workout {
   medianGpsAccuracyMeters?: number | null
   /** Итоги перегонов, посчитанные телефоном во время бега. */
   azimuthLegs?: AzimuthLegResult[]
+  /** Серверный id плановой, по которой выполнена тренировка. */
+  plannedSessionId?: number | null
+  /** EASY / LONG / TEMPO / INTERVALS / TECHNIQUE / STRENGTH / RECOVERY / RACE / OTHER; null — не указан. */
+  workoutType?: string | null
+  /** Субъективная тяжесть 1–10. */
+  rpe?: number | null
+  /** Надгробие удалённой (веб `includeDeleted` не передаёт, поэтому их не получает). */
+  isDeleted?: boolean
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null
@@ -82,6 +93,13 @@ export interface WorkoutRequest {
   heartRateEncoded?: string | null
   avgHeartRate?: number | null
   maxHeartRate?: number | null
+  /**
+   * План и нагрузка: веб шлёт все три поля всегда — сервер сохраняет присланное, отсутствующее поле
+   * сбросило бы привязку и RPE.
+   */
+  plannedSessionId: number | null
+  workoutType: string | null
+  rpe: number | null
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null

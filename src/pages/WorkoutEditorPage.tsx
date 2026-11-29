@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { diaryRepository } from '../api/diaryRepository'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -8,8 +8,19 @@ import { LabeledSelect } from '../components/LabeledSelect'
 import { Loading } from '../components/Loading'
 import { TextInput } from '../components/TextInput'
 import { AuthFlow } from '../features/auth/AuthFlow'
-import { useWorkout } from '../features/diary/hooks'
-import { SKI_STYLE_OPTIONS, SPORT_TYPE_OPTIONS, WORKOUT_STATUS_OPTIONS, hasRunDetails } from '../features/diary/labels'
+import { usePlannedSessions, useSaveWorkoutPatch, useWorkout, useWorkouts } from '../features/diary/hooks'
+import {
+  SKI_STYLE_OPTIONS,
+  SPORT_TYPE_OPTIONS,
+  WORKOUT_TYPE_OPTIONS,
+  hasDistance,
+  hasRunDetails,
+} from '../features/diary/labels'
+import { plannedTitle } from '../features/diary/diaryFormat'
+import { PlanPromptDialog, RpePicker } from '../features/diary/PlanViews'
+import { planPromptCandidates } from '../lib/diaryPlan'
+import { localDateOf } from '../lib/diaryStats'
+import type { PlannedSession } from '../types/plannedSession'
 import { parseGpxTrackPoints } from '../lib/gpxParser'
 import { TrackCodec } from '../lib/trackCodec'
 import type { Workout } from '../types/workout'
@@ -35,6 +46,11 @@ interface FormState {
   heartRateEncoded: string | null
   avgHeartRate: number | null
   maxHeartRate: number | null
+  /** Тип тренировки; '' — не указан. */
+  workoutType: string
+  rpe: number | null
+  /** Плановая, по которой записана тренировка (серверный id). */
+  plannedSessionId: number | null
 }
 
 const INITIAL_FORM: FormState = {
@@ -55,6 +71,9 @@ const INITIAL_FORM: FormState = {
   heartRateEncoded: null,
   avgHeartRate: null,
   maxHeartRate: null,
+  workoutType: '',
+  rpe: null,
+  plannedSessionId: null,
 }
 
 function formFromWorkout(w: Workout): FormState {
@@ -62,7 +81,8 @@ function formFromWorkout(w: Workout): FormState {
   return {
     sportType: w.sportType,
     status: w.status,
-    dateStr: dateMillis != null ? new Date(dateMillis).toISOString().slice(0, 10) : '',
+    // День — в поясе браузера (раньше брался день UTC и в западных поясах съезжал на сутки).
+    dateStr: dateMillis != null ? localDateOf(dateMillis) : '',
     durationH: w.durationSeconds != null ? String(Math.floor(w.durationSeconds / 3600)) : '',
     durationM: w.durationSeconds != null ? String(Math.floor((w.durationSeconds % 3600) / 60)) : '',
     durationS: w.durationSeconds != null ? String(w.durationSeconds % 60) : '',
@@ -77,6 +97,9 @@ function formFromWorkout(w: Workout): FormState {
     heartRateEncoded: w.heartRateEncoded ?? null,
     avgHeartRate: w.avgHeartRate ?? null,
     maxHeartRate: w.maxHeartRate ?? null,
+    workoutType: w.workoutType ?? '',
+    rpe: w.rpe ?? null,
+    plannedSessionId: w.plannedSessionId ?? null,
   }
 }
 
@@ -88,17 +111,36 @@ export function WorkoutEditorPage() {
   const isLoggedIn = useIsLoggedIn()
 
   const { data: existingWorkout, isLoading: workoutLoading } = useWorkout(workoutId ?? -1)
+  const { data: allWorkouts } = useWorkouts()
+  const { data: plannedSessions } = usePlannedSessions()
+  const saveWorkoutPatch = useSaveWorkoutPatch()
   const [searchParams] = useSearchParams()
-  // «Запланировать на этот день» из календаря: /diary/create?date=YYYY-MM-DD&status=PLANNED.
+  // «Добавить тренировку за этот день» из календаря: /diary/create?date=YYYY-MM-DD;
+  // «Записать» на плановой: /diary/create?plannedSessionId=…
+  const planIdParam = searchParams.get('plannedSessionId')
+  const planFromParam =
+    planIdParam != null ? plannedSessions?.find((s) => s.id === Number(planIdParam)) : undefined
   const [form, setForm] = useState<FormState>(() => {
     const date = searchParams.get('date')
-    const status = searchParams.get('status')
     return {
       ...INITIAL_FORM,
-      dateStr: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : INITIAL_FORM.dateStr,
-      status: status === 'PLANNED' || status === 'COMPLETED' ? status : INITIAL_FORM.status,
+      dateStr: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateOf(Date.now()),
     }
   })
+  const [loadedPlanId, setLoadedPlanId] = useState<number | null>(null)
+  if (workoutId == null && planFromParam && planFromParam.id !== loadedPlanId) {
+    setLoadedPlanId(planFromParam.id)
+    setForm((prev) => ({
+      ...prev,
+      sportType: planFromParam.sportType,
+      workoutType: planFromParam.workoutType,
+      dateStr: planFromParam.plannedDate,
+      plannedSessionId: planFromParam.id,
+    }))
+  }
+  const [planPrompt, setPlanPrompt] = useState<{ workoutId: number; candidates: PlannedSession[] } | null>(
+    null,
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -112,6 +154,11 @@ export function WorkoutEditorPage() {
 
   if (!isLoggedIn) {
     return <AuthFlow onLoginSuccess={() => {}} />
+  }
+  // Старые ссылки «Запланировать» (`?status=PLANNED`) ведут в редактор плановой тренировки.
+  if (workoutId == null && searchParams.get('status') === 'PLANNED') {
+    const date = searchParams.get('date')
+    return <Navigate to={`/diary/plan/create${date ? `?date=${date}` : ''}`} replace />
   }
   if (workoutId != null && workoutLoading) return <Loading />
 
@@ -131,7 +178,7 @@ export function WorkoutEditorPage() {
     const content = await file.text()
     const points = parseGpxTrackPoints(content)
     if (points.length > 0) {
-      const startedAtMs = form.dateStr ? new Date(form.dateStr).getTime() : Date.now()
+      const startedAtMs = form.dateStr ? new Date(`${form.dateStr}T12:00`).getTime() : Date.now()
       patch({ trackEncoded: TrackCodec.encode(startedAtMs, points) })
     }
   }
@@ -141,41 +188,72 @@ export function WorkoutEditorPage() {
       setError('Укажите дату')
       return
     }
-    const dateMillis = new Date(form.dateStr).getTime()
-    const isCompleted = form.status === 'COMPLETED'
+    // Новая — полдень местного дня (день не съезжает в другом поясе, как на Android); правка без смены
+    // дня сохраняет время начала.
+    const existingDay = existingWorkout?.startedAt != null ? localDateOf(existingWorkout.startedAt) : null
+    const dateMillis =
+      existingDay === form.dateStr && existingWorkout?.startedAt != null
+        ? existingWorkout.startedAt
+        : new Date(`${form.dateStr}T12:00`).getTime()
+    // Статуса «Запланирована» больше нет: план — отдельная плановая тренировка.
+    const withDistance = hasDistance(form.sportType)
     setError(null)
     setSaving(true)
 
     const result = await diaryRepository.saveWorkout({
       workoutId,
       sportType: form.sportType,
-      status: form.status,
-      scheduledDate: isCompleted ? null : dateMillis,
-      startedAt: isCompleted ? dateMillis : null,
-      durationSeconds: isCompleted ? totalDurationSeconds() : null,
-      distanceMeters: isCompleted && form.distanceKm ? Math.round(parseFloat(form.distanceKm) * 1000) : null,
-      elevationGainMeters: isCompleted && form.elevationGain ? parseInt(form.elevationGain, 10) : null,
+      status: 'COMPLETED',
+      scheduledDate: null,
+      startedAt: dateMillis,
+      durationSeconds: totalDurationSeconds(),
+      distanceMeters: withDistance && form.distanceKm ? Math.round(parseFloat(form.distanceKm) * 1000) : null,
+      elevationGainMeters: withDistance && form.elevationGain ? parseInt(form.elevationGain, 10) : null,
+      plannedSessionId: form.plannedSessionId,
+      workoutType: form.workoutType || null,
+      rpe: form.rpe,
       notes: form.notes.trim() || null,
-      trackEncoded: isCompleted ? form.trackEncoded : null,
-      heartRateEncoded: isCompleted ? form.heartRateEncoded : null,
-      avgHeartRate: isCompleted ? form.avgHeartRate : null,
-      maxHeartRate: isCompleted ? form.maxHeartRate : null,
-      runDetails: isCompleted && hasRunDetails(form.sportType) ? { cadenceSpm: form.cadenceSpm ? parseInt(form.cadenceSpm, 10) : null } : null,
+      trackEncoded: form.trackEncoded,
+      heartRateEncoded: form.heartRateEncoded,
+      avgHeartRate: form.avgHeartRate,
+      maxHeartRate: form.maxHeartRate,
+      runDetails: hasRunDetails(form.sportType)
+        ? { cadenceSpm: form.cadenceSpm ? parseInt(form.cadenceSpm, 10) : null }
+        : null,
       bikeDetails:
-        isCompleted && form.sportType === 'CYCLING'
+        form.sportType === 'CYCLING'
           ? {
               cadenceRpm: form.cadenceRpm ? parseInt(form.cadenceRpm, 10) : null,
               powerWatts: form.powerWatts ? parseInt(form.powerWatts, 10) : null,
             }
           : null,
-      skiDetails: isCompleted && form.sportType === 'SKIING' ? { style: form.skiStyle } : null,
+      skiDetails: form.sportType === 'SKIING' ? { style: form.skiStyle } : null,
     })
 
     if (result.kind === 'success') {
-      analytics.trackEvent(AnalyticsEvents.diaryWorkoutSaved(form.sportType, form.status, workoutId == null, isCompleted && form.heartRateEncoded != null))
+      analytics.trackEvent(
+        AnalyticsEvents.diaryWorkoutSaved(
+          form.sportType,
+          'COMPLETED',
+          workoutId == null,
+          form.heartRateEncoded != null,
+        ),
+      )
+      if (form.rpe != null && form.rpe !== (existingWorkout?.rpe ?? null))
+        analytics.trackEvent(AnalyticsEvents.diaryWorkoutRpeSet(form.rpe, 'editor'))
+      if (workoutId == null && form.plannedSessionId != null)
+        analytics.trackEvent(AnalyticsEvents.diaryWorkoutLinkedToPlan('started_from_plan'))
       const saved = result.data[0]
       await queryClient.invalidateQueries({ queryKey: ['workouts'] })
-      if (saved) navigate(`/diary/${saved.id}`)
+      // Новая тренировка без плана, а на её день есть плановые того же вида — «Это тренировка по плану?».
+      const candidates =
+        saved && workoutId == null && form.plannedSessionId == null
+          ? planPromptCandidates(saved, plannedSessions ?? [], allWorkouts ?? [])
+          : []
+      if (saved && candidates.length > 0) {
+        setSaving(false)
+        setPlanPrompt({ workoutId: saved.id, candidates })
+      } else if (saved) navigate(`/diary/${saved.id}`)
       else navigate('/diary')
     } else {
       setError(result.message)
@@ -189,26 +267,56 @@ export function WorkoutEditorPage() {
         <button type="button" onClick={() => navigate(-1)} aria-label="Назад" className="px-2 text-xl">
           ←
         </button>
-        <h1 className="text-lg font-medium">{workoutId == null ? 'Новая тренировка' : 'Редактирование тренировки'}</h1>
+        <h1 className="text-lg font-medium">
+          {workoutId == null ? 'Новая тренировка' : 'Редактирование тренировки'}
+        </h1>
       </header>
+      {planPrompt && (
+        <PlanPromptDialog
+          candidates={planPrompt.candidates}
+          onLink={async (session) => {
+            const saved = (await queryClient.fetchQuery({ queryKey: ['workouts'] }).catch(() => null)) as
+              Workout[] | null
+            const workout = saved?.find((w) => w.id === planPrompt.workoutId)
+            if (
+              workout &&
+              (await saveWorkoutPatch(workout, {
+                plannedSessionId: session.id,
+                workoutType: workout.workoutType ?? session.workoutType,
+              }))
+            ) {
+              analytics.trackEvent(AnalyticsEvents.diaryWorkoutLinkedToPlan('save_prompt'))
+            }
+            navigate(`/diary/${planPrompt.workoutId}`)
+          }}
+          onDismiss={() => navigate(`/diary/${planPrompt.workoutId}`)}
+        />
+      )}
 
       <div className="flex flex-col gap-4 p-4">
-        <LabeledSelect label="Вид спорта" value={form.sportType} options={SPORT_TYPE_OPTIONS} onChange={(sportType) => patch({ sportType })} />
+        {form.plannedSessionId != null && (
+          <p className="text-sm text-primary">
+            По плану:{' '}
+            {(() => {
+              const plan = plannedSessions?.find((s) => s.id === form.plannedSessionId)
+              return plan ? plannedTitle(plan) : 'плановая тренировка'
+            })()}
+          </p>
+        )}
 
-        <div className="flex gap-2">
-          {WORKOUT_STATUS_OPTIONS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => patch({ status: key })}
-              className={`rounded-full border px-3 py-1.5 text-sm ${
-                form.status === key ? 'border-primary bg-primary text-on-primary' : 'border-outline text-fg'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <LabeledSelect
+          label="Вид спорта"
+          value={form.sportType}
+          options={SPORT_TYPE_OPTIONS}
+          onChange={(sportType) => patch({ sportType })}
+        />
+
+        <LabeledSelect
+          label="Тип тренировки"
+          value={form.workoutType}
+          options={[['', 'Не указан'] as [string, string], ...WORKOUT_TYPE_OPTIONS]}
+          onChange={(workoutType) => patch({ workoutType })}
+        />
 
         <label className="flex flex-col gap-1">
           <span className="text-sm text-on-surface-variant">Дата</span>
@@ -220,60 +328,114 @@ export function WorkoutEditorPage() {
           />
         </label>
 
-        {form.status === 'COMPLETED' && (
-          <>
-            <h2 className="text-base font-medium text-fg">Длительность</h2>
+        <>
+          <h2 className="text-base font-medium text-fg">Длительность</h2>
+          <div className="flex gap-2">
+            <input
+              value={form.durationH}
+              onChange={(e) => patch({ durationH: e.target.value.replace(/\D/g, '') })}
+              placeholder="Ч"
+              inputMode="numeric"
+              className="w-1/3 rounded-md border border-outline bg-surface px-3 py-2 text-fg"
+            />
+            <input
+              value={form.durationM}
+              onChange={(e) => patch({ durationM: e.target.value.replace(/\D/g, '') })}
+              placeholder="М"
+              inputMode="numeric"
+              className="w-1/3 rounded-md border border-outline bg-surface px-3 py-2 text-fg"
+            />
+            <input
+              value={form.durationS}
+              onChange={(e) => patch({ durationS: e.target.value.replace(/\D/g, '') })}
+              placeholder="С"
+              inputMode="numeric"
+              className="w-1/3 rounded-md border border-outline bg-surface px-3 py-2 text-fg"
+            />
+          </div>
+
+          {hasDistance(form.sportType) && (
+            <>
+              <TextInput
+                label="Дистанция, км"
+                value={form.distanceKm}
+                onChange={(v) => patch({ distanceKm: v.replace(/[^\d.]/g, '') })}
+              />
+              <TextInput
+                label="Набор высоты, м"
+                value={form.elevationGain}
+                onChange={(v) => patch({ elevationGain: v.replace(/\D/g, '') })}
+              />
+            </>
+          )}
+
+          {hasRunDetails(form.sportType) && (
+            <TextInput
+              label="Каденс, шаг/мин"
+              value={form.cadenceSpm}
+              onChange={(v) => patch({ cadenceSpm: v.replace(/\D/g, '') })}
+            />
+          )}
+          {form.sportType === 'CYCLING' && (
+            <>
+              <TextInput
+                label="Каденс, об/мин"
+                value={form.cadenceRpm}
+                onChange={(v) => patch({ cadenceRpm: v.replace(/\D/g, '') })}
+              />
+              <TextInput
+                label="Мощность, Вт"
+                value={form.powerWatts}
+                onChange={(v) => patch({ powerWatts: v.replace(/\D/g, '') })}
+              />
+            </>
+          )}
+          {form.sportType === 'SKIING' && (
+            <LabeledSelect
+              label="Стиль"
+              value={form.skiStyle}
+              options={SKI_STYLE_OPTIONS}
+              onChange={(skiStyle) => patch({ skiStyle })}
+            />
+          )}
+
+          <div className="flex flex-col gap-2">
+            <h2 className="text-base font-medium text-fg">Как тяжело было? (RPE)</h2>
+            <RpePicker value={form.rpe} onChange={(rpe) => patch({ rpe })} />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <h2 className="text-base font-medium text-fg">Трек</h2>
+            {form.trackEncoded && (
+              <p className="text-sm text-on-surface-variant">
+                Трек загружен: {form.trackEncoded.split(';').length} точек
+              </p>
+            )}
             <div className="flex gap-2">
-              <input value={form.durationH} onChange={(e) => patch({ durationH: e.target.value.replace(/\D/g, '') })} placeholder="Ч" inputMode="numeric" className="w-1/3 rounded-md border border-outline bg-surface px-3 py-2 text-fg" />
-              <input value={form.durationM} onChange={(e) => patch({ durationM: e.target.value.replace(/\D/g, '') })} placeholder="М" inputMode="numeric" className="w-1/3 rounded-md border border-outline bg-surface px-3 py-2 text-fg" />
-              <input value={form.durationS} onChange={(e) => patch({ durationS: e.target.value.replace(/\D/g, '') })} placeholder="С" inputMode="numeric" className="w-1/3 rounded-md border border-outline bg-surface px-3 py-2 text-fg" />
-            </div>
-
-            <TextInput label="Дистанция, км" value={form.distanceKm} onChange={(v) => patch({ distanceKm: v.replace(/[^\d.]/g, '') })} />
-            <TextInput label="Набор высоты, м" value={form.elevationGain} onChange={(v) => patch({ elevationGain: v.replace(/\D/g, '') })} />
-
-            {hasRunDetails(form.sportType) && (
-              <TextInput label="Каденс, шаг/мин" value={form.cadenceSpm} onChange={(v) => patch({ cadenceSpm: v.replace(/\D/g, '') })} />
-            )}
-            {form.sportType === 'CYCLING' && (
-              <>
-                <TextInput label="Каденс, об/мин" value={form.cadenceRpm} onChange={(v) => patch({ cadenceRpm: v.replace(/\D/g, '') })} />
-                <TextInput label="Мощность, Вт" value={form.powerWatts} onChange={(v) => patch({ powerWatts: v.replace(/\D/g, '') })} />
-              </>
-            )}
-            {form.sportType === 'SKIING' && (
-              <LabeledSelect label="Стиль" value={form.skiStyle} options={SKI_STYLE_OPTIONS} onChange={(skiStyle) => patch({ skiStyle })} />
-            )}
-
-            <div className="flex flex-col gap-2">
-              <h2 className="text-base font-medium text-fg">Трек</h2>
+              <label className="cursor-pointer rounded-md border border-outline px-3 py-1.5 text-sm text-fg">
+                Импортировать GPX
+                <input
+                  type="file"
+                  accept=".gpx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) handlePickGpx(file)
+                  }}
+                />
+              </label>
               {form.trackEncoded && (
-                <p className="text-sm text-on-surface-variant">
-                  Трек загружен: {form.trackEncoded.split(';').length} точек
-                </p>
+                <button
+                  type="button"
+                  onClick={() => patch({ trackEncoded: null })}
+                  className="rounded-md border border-outline px-3 py-1.5 text-sm text-error"
+                >
+                  Убрать трек
+                </button>
               )}
-              <div className="flex gap-2">
-                <label className="cursor-pointer rounded-md border border-outline px-3 py-1.5 text-sm text-fg">
-                  Импортировать GPX
-                  <input
-                    type="file"
-                    accept=".gpx"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (file) handlePickGpx(file)
-                    }}
-                  />
-                </label>
-                {form.trackEncoded && (
-                  <button type="button" onClick={() => patch({ trackEncoded: null })} className="rounded-md border border-outline px-3 py-1.5 text-sm text-error">
-                    Убрать трек
-                  </button>
-                )}
-              </div>
             </div>
-          </>
-        )}
+          </div>
+        </>
 
         <TextInput label="Заметка" multiline value={form.notes} onChange={(notes) => patch({ notes })} />
 

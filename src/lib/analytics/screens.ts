@@ -25,6 +25,8 @@ const SCREENS: Record<string, string> = {
 
   '/diary': 'diary_list',
   '/diary/stats': 'diary_stats',
+  '/diary/plan/create': 'diary_planned_session_editor',
+  '/diary/plan/:id/edit': 'diary_planned_session_editor',
   '/diary/create': 'diary_workout_editor',
   '/diary/:id': 'diary_workout_detail',
   '/diary/:id/edit': 'diary_workout_editor',

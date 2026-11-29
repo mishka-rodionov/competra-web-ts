@@ -62,7 +62,11 @@ export const AnalyticsEvents = {
     params: { event_id: eventId },
   }),
   /** Зритель открыл карту треков дистанции: пока идут участники (live) или архив после финиша. */
-  liveTrackMapOpened: (competitionId: string, distanceId: number, mode: LiveTrackMapMode): AnalyticsEvent => ({
+  liveTrackMapOpened: (
+    competitionId: string,
+    distanceId: number,
+    mode: LiveTrackMapMode,
+  ): AnalyticsEvent => ({
     name: 'live_track_map_opened',
     params: { competition_id: competitionId, distance_id: distanceId, mode },
   }),
@@ -123,7 +127,10 @@ export const AnalyticsEvents = {
     params: { method, out_of_competition: outOfCompetition },
   }),
   /** Организатор поставил или снял отметку «Вне конкурса» у существующего участника. */
-  participantOutOfCompetitionChanged: (enabled: boolean, source: 'participant_list' | 'finish_read'): AnalyticsEvent => ({
+  participantOutOfCompetitionChanged: (
+    enabled: boolean,
+    source: 'participant_list' | 'finish_read',
+  ): AnalyticsEvent => ({
     name: 'participant_out_of_competition_changed',
     params: { enabled, source },
   }),
@@ -190,9 +197,19 @@ export const AnalyticsEvents = {
   }),
 
   // Diary
-  diaryWorkoutSaved: (sportType: string, status: string, isNew: boolean, hasHeartRate = false): AnalyticsEvent => ({
+  diaryWorkoutSaved: (
+    sportType: string,
+    status: string,
+    isNew: boolean,
+    hasHeartRate = false,
+  ): AnalyticsEvent => ({
     name: 'diary_workout_saved',
-    params: { sport_type: sportType.toLowerCase(), status: status.toLowerCase(), is_new: isNew, has_heart_rate: hasHeartRate },
+    params: {
+      sport_type: sportType.toLowerCase(),
+      status: status.toLowerCase(),
+      is_new: isNew,
+      has_heart_rate: hasHeartRate,
+    },
   }),
   diaryWorkoutDeleted: (sportType: string): AnalyticsEvent => ({
     name: 'diary_workout_deleted',
@@ -202,6 +219,33 @@ export const AnalyticsEvents = {
   diaryViewModeChanged: (mode: 'list' | 'calendar'): AnalyticsEvent => ({
     name: 'diary_view_mode_changed',
     params: { mode },
+  }),
+  /** Сохранена плановая тренировка (source: calendar_day / editor). Текст задания не передаётся. */
+  diaryPlannedSessionSaved: (
+    sportType: string,
+    workoutType: string,
+    isNew: boolean,
+    hasTargetIntensity: boolean,
+    source: 'calendar_day' | 'editor',
+  ): AnalyticsEvent => ({
+    name: 'diary_planned_session_saved',
+    params: {
+      sport_type: sportType.toLowerCase(),
+      workout_type: workoutType.toLowerCase(),
+      is_new: isNew,
+      has_target_intensity: hasTargetIntensity,
+      source,
+    },
+  }),
+  /** Тренировка привязана к плану (source: started_from_plan / save_prompt / detail). */
+  diaryWorkoutLinkedToPlan: (source: 'started_from_plan' | 'save_prompt' | 'detail'): AnalyticsEvent => ({
+    name: 'diary_workout_linked_to_plan',
+    params: { source },
+  }),
+  /** Поставлен RPE (source: after_save / editor) — субъективная оценка, не данные о здоровье. */
+  diaryWorkoutRpeSet: (rpe: number, source: 'after_save' | 'editor'): AnalyticsEvent => ({
+    name: 'diary_workout_rpe_set',
+    params: { rpe, source },
   }),
   /** В «Статистике» выбран период (period: week / month / year). */
   diaryStatsPeriodChanged: (period: 'week' | 'month' | 'year'): AnalyticsEvent => ({

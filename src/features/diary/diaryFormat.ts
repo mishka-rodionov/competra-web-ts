@@ -1,9 +1,39 @@
 /** Подписи календаря и статистики дневника — те же, что на Android (`DiaryFormat.kt`). */
+import type { PlannedSession } from '../../types/plannedSession'
+import type { PlanProgress, PlannedSessionStatus } from '../../lib/diaryPlan'
+import type { LoadSummary } from '../../lib/trainingLoad'
+import { workoutTypeLabel } from './labels'
 import type { LocalDate, LocalDateRange, SportTotals } from '../../lib/diaryStats'
 
 const SHORT_MONTHS = ['янв', 'февр', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сент', 'окт', 'нояб', 'дек']
-const MONTH_NAMES = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
-const MONTH_GENITIVE = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+const MONTH_NAMES = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+]
+const MONTH_GENITIVE = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+]
 const WEEKDAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
 
 export const WEEKDAY_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
@@ -32,7 +62,8 @@ export function shortRangeTitle(range: LocalDateRange, currentYear: number): str
   const [sy, sm, sd] = parts(range.start)
   const [ey, em, ed] = parts(range.end)
   const withYear = sy !== currentYear || ey !== currentYear
-  const day = (y: number, m: number, d: number, year: boolean) => `${d} ${SHORT_MONTHS[m - 1]}${year ? ` ${y}` : ''}`
+  const day = (y: number, m: number, d: number, year: boolean) =>
+    `${d} ${SHORT_MONTHS[m - 1]}${year ? ` ${y}` : ''}`
   if (range.start === range.end) return day(sy, sm, sd, withYear)
   if (sy === ey && sm === em) return `${sd}–${day(ey, em, ed, withYear)}`
   if (sy === ey) return `${day(sy, sm, sd, false)} – ${day(ey, em, ed, withYear)}`
@@ -43,7 +74,12 @@ export function shortRangeTitle(range: LocalDateRange, currentYear: number): str
 export function workoutsCountText(count: number): string {
   const mod10 = count % 10
   const mod100 = count % 100
-  const word = mod10 === 1 && mod100 !== 11 ? 'тренировка' : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'тренировки' : 'тренировок'
+  const word =
+    mod10 === 1 && mod100 !== 11
+      ? 'тренировка'
+      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+        ? 'тренировки'
+        : 'тренировок'
   return `${count} ${word}`
 }
 
@@ -69,4 +105,81 @@ export function totalsSummaryText(totals: SportTotals): string {
   if (totals.durationSeconds > 0) result.push(formatTotalDuration(totals.durationSeconds))
   if (totals.distanceMeters > 0) result.push(formatKm(totals.distanceMeters))
   return result.join(' · ')
+}
+
+// ====== План и нагрузка (этап 2 training-plan.md) — те же тексты, что `PlanUi.kt` на Android ======
+
+/** Название плановой: «Интервалы 3×10′ Z4». */
+export function plannedTitle(s: { trainingKind: string; workoutType: string; title: string | null }): string {
+  const type = s.trainingKind === 'AZIMUTH' ? 'Азимут' : workoutTypeLabel(s.workoutType)
+  return [type, s.title?.trim() || null].filter(Boolean).join(' ')
+}
+
+/** «Z2» / «RPE 7»; пусто — не задана. */
+export function intensityLabel(type: string | null, value: number | null): string | null {
+  if (value == null) return null
+  if (type === 'HEART_RATE_ZONE') return `Z${value}`
+  if (type === 'RPE') return `RPE ${value}`
+  return null
+}
+
+/** Цели плановой: «60 мин · 10,0 км · Z2». */
+export function plannedTargetsText(s: PlannedSession): string {
+  return [
+    s.targetDurationSeconds != null ? formatTotalDuration(s.targetDurationSeconds) : null,
+    s.targetDistanceMeters != null ? formatKm(s.targetDistanceMeters) : null,
+    intensityLabel(s.targetIntensityType, s.targetIntensityValue),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Факт рядом с планом: «58 мин · 9,8 км · RPE 6». */
+export function workoutFactText(w: {
+  durationSeconds: number | null
+  distanceMeters: number | null
+  rpe?: number | null
+}): string {
+  return [
+    w.durationSeconds != null ? formatTotalDuration(w.durationSeconds) : null,
+    w.distanceMeters ? formatKm(w.distanceMeters) : null,
+    w.rpe != null ? `RPE ${w.rpe}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export const PLAN_STATUS_LABELS: Record<PlannedSessionStatus, string> = {
+  DONE: 'Выполнена',
+  MISSED: 'Пропущена',
+  TODAY: 'Сегодня',
+  UPCOMING: 'Впереди',
+}
+
+/** «План 6 ч · сделано 4 ч 40 мин (78 %) · 4 из 5»; без длительностей — «План: выполнено 4 из 5»; без плана — null. */
+export function planProgressText(p: PlanProgress): string | null {
+  if (p.plannedCount === 0) return null
+  const done = `${p.doneCount} из ${p.plannedCount}`
+  if (p.plannedDurationSeconds <= 0) return `План: выполнено ${done}`
+  const percent = p.percent != null ? ` (${p.percent} %)` : ''
+  return `План ${formatTotalDuration(p.plannedDurationSeconds)} · сделано ${formatTotalDuration(p.doneDurationSeconds)}${percent} · ${done}`
+}
+
+/** «по 4 из 5 тренировок». */
+export function loadCoverageText(l: LoadSummary): string {
+  return `по ${l.workoutsWithRpe} из ${workoutsCountText(l.workoutsCount)}`
+}
+
+/** «Нагрузка 988 · +12 % к прошлой · по 3 из 4 тренировок»; без RPE — подсказка; без тренировок — null. */
+export function loadSummaryText(
+  l: LoadSummary,
+  change: number | null,
+  previousLabel = 'к прошлой',
+): string | null {
+  if (l.workoutsCount === 0) return null
+  if (l.workoutsWithRpe === 0) return 'Нагрузка: поставьте RPE после тренировки'
+  const parts = [`Нагрузка ${l.sessionRpe}`]
+  if (change != null) parts.push(`${change > 0 ? '+' : ''}${change} % ${previousLabel}`)
+  parts.push(loadCoverageText(l))
+  return parts.join(' · ')
 }

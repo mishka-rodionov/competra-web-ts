@@ -17,6 +17,11 @@ export const diaryRepository = {
     return safeApiCallUnit(() => authRequest(`/diary/workouts/${id}`, { method: 'DELETE' }))
   },
 
+  /** Свои тренировочные дистанции азимута, включая удалённые (`isDeleted`). */
+  getTrainingCourses() {
+    return safeApiCall(() => authRequest<TrainingCourse[]>('/diary/training-courses'))
+  },
+
   /** Своя тренировочная дистанция азимутной тренировки (и удалённая — для разбора старой тренировки). */
   getTrainingCourse(id: number) {
     return safeApiCall(() => authRequest<TrainingCourse>(`/diary/training-courses/${id}`))
