@@ -123,3 +123,17 @@ body {
 .map-picker.leaflet-grab {
   cursor: crosshair;
 }
+
+/* Подписи КП на карте разбора азимутной тренировки: текст внутри кружка, без «облачка» тултипа. */
+.leaflet-tooltip.azimuth-point-label {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  color: #c2185b;
+  font-weight: 700;
+  font-size: 11px;
+}
+.leaflet-tooltip.azimuth-point-label::before {
+  display: none;
+}

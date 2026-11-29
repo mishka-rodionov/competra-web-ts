@@ -7,6 +7,7 @@ import { Loading } from '../components/Loading'
 import { formatDistanceKm, skiStyleLabel, sportTypeLabel } from '../features/diary/labels'
 import { useWorkout } from '../features/diary/hooks'
 import { HeartRateChart, TimeInZones } from '../features/diary/HeartRateViews'
+import { AzimuthAnalysis } from '../features/diary/AzimuthAnalysis'
 import { useUserProfile } from '../features/profile/hooks'
 import { HeartRateCodec, heartRateZones, timeInZonesSec } from '../lib/heartRate'
 import { formatTime, toLocaleDateString } from '../lib/dateUtils'
@@ -101,6 +102,8 @@ export function WorkoutDetailPage() {
               </Link>
             </div>
           )}
+
+          {!isPlanned && workout.trainingKind === 'AZIMUTH' && <AzimuthAnalysis workout={workout} />}
 
           {workout.notes?.trim() && (
             <div className="mt-2 flex flex-col gap-1">

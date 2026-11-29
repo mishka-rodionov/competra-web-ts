@@ -20,3 +20,17 @@ export function useWorkout(id: number) {
   const query = useWorkouts()
   return { ...query, data: query.data?.find((w) => w.id === id) }
 }
+
+/** Тренировочная дистанция азимутной тренировки по серверному id. */
+export function useTrainingCourse(id: number | null | undefined) {
+  const isLoggedIn = useIsLoggedIn()
+  return useQuery({
+    queryKey: ['trainingCourse', id],
+    queryFn: async () => {
+      const result = await diaryRepository.getTrainingCourse(id as number)
+      if (result.kind === 'error') throw new Error(result.message)
+      return result.data
+    },
+    enabled: isLoggedIn && id != null,
+  })
+}

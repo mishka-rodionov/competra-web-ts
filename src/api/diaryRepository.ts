@@ -1,6 +1,6 @@
 import { authRequest } from './client'
 import { safeApiCall, safeApiCallUnit } from './safeApiCall'
-import type { Workout, WorkoutRequest } from '../types/workout'
+import type { TrainingCourse, Workout, WorkoutRequest } from '../types/workout'
 
 export const diaryRepository = {
   getWorkouts() {
@@ -15,5 +15,10 @@ export const diaryRepository = {
 
   deleteWorkout(id: number) {
     return safeApiCallUnit(() => authRequest(`/diary/workouts/${id}`, { method: 'DELETE' }))
+  },
+
+  /** Своя тренировочная дистанция азимутной тренировки (и удалённая — для разбора старой тренировки). */
+  getTrainingCourse(id: number) {
+    return safeApiCall(() => authRequest<TrainingCourse>(`/diary/training-courses/${id}`))
   },
 }
