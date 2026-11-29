@@ -177,6 +177,11 @@ export const AnalyticsEvents = {
 
   // Profile
   profileEditSaved: { name: 'profile_edit_saved' } as AnalyticsEvent,
+  /** Сохранены изменённые ЧСС макс / покоя; значения пульса не передаются. */
+  profileHeartRateSaved: (hasMaxHeartRate: boolean, hasRestingHeartRate: boolean): AnalyticsEvent => ({
+    name: 'profile_heart_rate_saved',
+    params: { has_max_heart_rate: hasMaxHeartRate, has_resting_heart_rate: hasRestingHeartRate },
+  }),
   accountDeletionRequested: { name: 'account_deletion_requested' } as AnalyticsEvent,
   accountDeletionSucceeded: { name: 'account_deletion_succeeded' } as AnalyticsEvent,
   accountDeletionFailed: (reason: string): AnalyticsEvent => ({
@@ -185,9 +190,9 @@ export const AnalyticsEvents = {
   }),
 
   // Diary
-  diaryWorkoutSaved: (sportType: string, status: string, isNew: boolean): AnalyticsEvent => ({
+  diaryWorkoutSaved: (sportType: string, status: string, isNew: boolean, hasHeartRate = false): AnalyticsEvent => ({
     name: 'diary_workout_saved',
-    params: { sport_type: sportType.toLowerCase(), status: status.toLowerCase(), is_new: isNew },
+    params: { sport_type: sportType.toLowerCase(), status: status.toLowerCase(), is_new: isNew, has_heart_rate: hasHeartRate },
   }),
   diaryWorkoutDeleted: (sportType: string): AnalyticsEvent => ({
     name: 'diary_workout_deleted',

@@ -1,11 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { diaryRepository } from '../api/diaryRepository'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { formatDistanceKm, skiStyleLabel, sportTypeLabel } from '../features/diary/labels'
 import { useWorkout } from '../features/diary/hooks'
+import { HeartRateChart, TimeInZones } from '../features/diary/HeartRateViews'
+import { useUserProfile } from '../features/profile/hooks'
+import { HeartRateCodec, heartRateZones, timeInZonesSec } from '../lib/heartRate'
 import { formatTime, toLocaleDateString } from '../lib/dateUtils'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
@@ -19,6 +22,16 @@ export function WorkoutDetailPage() {
   const { data: workout, isLoading, isError, error } = useWorkout(workoutId)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const { data: profile } = useUserProfile()
+
+  // Зоны — по текущим ЧСС профиля (не по значениям на момент тренировки), как на Android.
+  const heartRate = useMemo(() => {
+    if (!workout?.heartRateEncoded) return null
+    const samples = HeartRateCodec.decode(workout.startedAt ?? 0, workout.heartRateEncoded)
+    if (samples.length === 0) return null
+    const zones = heartRateZones(profile?.maxHeartRate, profile?.restingHeartRate, profile?.birthDate)
+    return { samples, zones, timeInZones: zones ? timeInZonesSec(samples, zones) : [] }
+  }, [workout, profile])
 
   async function handleDelete() {
     const result = await diaryRepository.deleteWorkout(workoutId)
@@ -57,11 +70,36 @@ export function WorkoutDetailPage() {
               {workout.durationSeconds != null && <DetailRow label="Длительность" value={formatTime(workout.durationSeconds)} />}
               {workout.distanceMeters != null && <DetailRow label="Дистанция" value={formatDistanceKm(workout.distanceMeters)} />}
               {workout.elevationGainMeters != null && <DetailRow label="Набор высоты" value={`${workout.elevationGainMeters} м`} />}
+              {workout.avgHeartRate != null && <DetailRow label="Средний пульс" value={`${workout.avgHeartRate} уд/мин`} />}
+              {workout.maxHeartRate != null && <DetailRow label="Максимальный пульс" value={`${workout.maxHeartRate} уд/мин`} />}
               {workout.runDetails?.cadenceSpm != null && <DetailRow label="Каденс" value={`${workout.runDetails.cadenceSpm} шаг/мин`} />}
               {workout.bikeDetails?.cadenceRpm != null && <DetailRow label="Каденс" value={`${workout.bikeDetails.cadenceRpm} об/мин`} />}
               {workout.bikeDetails?.powerWatts != null && <DetailRow label="Мощность" value={`${workout.bikeDetails.powerWatts} Вт`} />}
               {workout.skiDetails?.style && <DetailRow label="Стиль" value={skiStyleLabel(workout.skiDetails.style)} />}
             </>
+          )}
+
+          {!isPlanned && heartRate && (
+            <div className="mt-2 flex flex-col gap-3 rounded-lg border border-outline-variant bg-surface p-4">
+              <h2 className="text-base font-medium text-fg">Пульс</h2>
+              <HeartRateChart samples={heartRate.samples} zones={heartRate.zones} />
+              {heartRate.zones ? (
+                <>
+                  <h3 className="text-sm font-medium text-fg">Время в зонах</h3>
+                  {heartRate.zones.isMaxEstimated && (
+                    <p className="text-sm text-on-surface-variant">ЧСС макс — оценка по возрасту: {heartRate.zones.maxHeartRate}</p>
+                  )}
+                  <TimeInZones secondsByZone={heartRate.timeInZones} zones={heartRate.zones} />
+                </>
+              ) : (
+                <p className="text-sm text-on-surface-variant">
+                  Укажите ЧСС макс или дату рождения в профиле, чтобы видеть время в пульсовых зонах.
+                </p>
+              )}
+              <Link to="/profile/edit" className="text-sm text-primary">
+                Настроить зоны
+              </Link>
+            </div>
           )}
 
           {workout.notes?.trim() && (

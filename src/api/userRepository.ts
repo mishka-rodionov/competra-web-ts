@@ -20,6 +20,8 @@ interface RawUserProfile {
   birth_date: number | string
   gender: string
   phone_number: string
+  max_heart_rate?: number | null
+  resting_heart_rate?: number | null
 }
 
 function parseBirthDate(raw: number | string): number | null {
@@ -44,6 +46,8 @@ function mapUserProfile(raw: RawUserProfile): UserProfile {
     birthDate: parseBirthDate(raw.birth_date),
     gender: parseGender(raw.gender),
     phoneNumber: raw.phone_number || null,
+    maxHeartRate: raw.max_heart_rate ?? null,
+    restingHeartRate: raw.resting_heart_rate ?? null,
   }
 }
 
@@ -55,6 +59,10 @@ export interface UserProfileUpdateRequest {
   birth_date?: number | null
   avatar_url?: string | null
   gender?: Gender | null
+  /** true — заменить ЧСС макс и покоя переданными значениями (null сбрасывает); без флага сервер их не трогает. */
+  update_heart_rate?: boolean
+  max_heart_rate?: number | null
+  resting_heart_rate?: number | null
 }
 
 export const userRepository = {

@@ -31,6 +31,10 @@ interface FormState {
   powerWatts: string
   skiStyle: string
   trackEncoded: string | null
+  /** Пульс с Android-пульсометра — в вебе не редактируется, при сохранении передаётся как был. */
+  heartRateEncoded: string | null
+  avgHeartRate: number | null
+  maxHeartRate: number | null
 }
 
 const INITIAL_FORM: FormState = {
@@ -48,6 +52,9 @@ const INITIAL_FORM: FormState = {
   powerWatts: '',
   skiStyle: 'CLASSIC',
   trackEncoded: null,
+  heartRateEncoded: null,
+  avgHeartRate: null,
+  maxHeartRate: null,
 }
 
 function formFromWorkout(w: Workout): FormState {
@@ -67,6 +74,9 @@ function formFromWorkout(w: Workout): FormState {
     powerWatts: w.bikeDetails?.powerWatts != null ? String(w.bikeDetails.powerWatts) : '',
     skiStyle: w.skiDetails?.style ?? 'CLASSIC',
     trackEncoded: w.trackEncoded,
+    heartRateEncoded: w.heartRateEncoded ?? null,
+    avgHeartRate: w.avgHeartRate ?? null,
+    maxHeartRate: w.maxHeartRate ?? null,
   }
 }
 
@@ -137,6 +147,9 @@ export function WorkoutEditorPage() {
       elevationGainMeters: isCompleted && form.elevationGain ? parseInt(form.elevationGain, 10) : null,
       notes: form.notes.trim() || null,
       trackEncoded: isCompleted ? form.trackEncoded : null,
+      heartRateEncoded: isCompleted ? form.heartRateEncoded : null,
+      avgHeartRate: isCompleted ? form.avgHeartRate : null,
+      maxHeartRate: isCompleted ? form.maxHeartRate : null,
       runDetails: isCompleted && form.sportType === 'RUNNING' ? { cadenceSpm: form.cadenceSpm ? parseInt(form.cadenceSpm, 10) : null } : null,
       bikeDetails:
         isCompleted && form.sportType === 'CYCLING'
@@ -149,7 +162,7 @@ export function WorkoutEditorPage() {
     })
 
     if (result.kind === 'success') {
-      analytics.trackEvent(AnalyticsEvents.diaryWorkoutSaved(form.sportType, form.status, workoutId == null))
+      analytics.trackEvent(AnalyticsEvents.diaryWorkoutSaved(form.sportType, form.status, workoutId == null, isCompleted && form.heartRateEncoded != null))
       const saved = result.data[0]
       await queryClient.invalidateQueries({ queryKey: ['workouts'] })
       if (saved) navigate(`/diary/${saved.id}`)

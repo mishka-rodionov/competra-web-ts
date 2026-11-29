@@ -11,4 +11,8 @@ export interface UserProfile {
   birthDate: number | null
   gender: Gender | null
   phoneNumber: string | null
+  /** ЧСС макс, уд/мин — для пульсовых зон; null — не задана. */
+  maxHeartRate: number | null
+  /** ЧСС покоя, уд/мин; null — не задана. */
+  restingHeartRate: number | null
 }

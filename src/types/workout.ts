@@ -24,6 +24,10 @@ export interface Workout {
   elevationGainMeters: number | null
   notes: string | null
   trackEncoded: string | null
+  /** Пульс тренировки (`HeartRateCodec`, `tOffsetSec:bpm;…`) — записывает Android с BLE-пульсометра. */
+  heartRateEncoded?: string | null
+  avgHeartRate?: number | null
+  maxHeartRate?: number | null
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null
@@ -41,6 +45,10 @@ export interface WorkoutRequest {
   elevationGainMeters: number | null
   notes: string | null
   trackEncoded: string | null
+  /** Пульс тренировки (`HeartRateCodec`, `tOffsetSec:bpm;…`) — записывает Android с BLE-пульсометра. */
+  heartRateEncoded?: string | null
+  avgHeartRate?: number | null
+  maxHeartRate?: number | null
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null

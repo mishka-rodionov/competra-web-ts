@@ -17,7 +17,14 @@ const BOUNDS_OPTIONS = { padding: [24, 24] as [number, number] }
  * `flex-1` работает через растяжение по кросс-оси flex-контейнера, а не через проценты, и этому
  * правилу не подчиняется.
  */
-export function TrackMapView({ points, className }: { points: TrackPoint[]; className?: string }) {
+/** Отрезок трека одного цвета (раскраска по скорости или пульсу). */
+export interface TrackMapLine {
+  points: TrackPoint[]
+  color: string
+  weight: number
+}
+
+export function TrackMapView({ points, className, lines }: { points: TrackPoint[]; className?: string; lines?: TrackMapLine[] }) {
   if (points.length === 0) return null
 
   const latLngs: LatLngExpression[] = points.map((p) => [p.lat, p.lon])
@@ -41,7 +48,17 @@ export function TrackMapView({ points, className }: { points: TrackPoint[]; clas
     >
       <MapInvalidateSize bounds={bounds} boundsOptions={BOUNDS_OPTIONS} />
       <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} />
-      <Polyline positions={latLngs} pathOptions={{ color: '#2962ff', weight: 4 }} />
+      {lines && lines.length > 0 ? (
+        lines.map((line, i) => (
+          <Polyline
+            key={`${i}-${line.color}-${line.points.length}`}
+            positions={line.points.map((p): LatLngExpression => [p.lat, p.lon])}
+            pathOptions={{ color: line.color, weight: line.weight, lineCap: 'round' }}
+          />
+        ))
+      ) : (
+        <Polyline positions={latLngs} pathOptions={{ color: '#2962ff', weight: 4 }} />
+      )}
       <CircleMarker center={latLngs[0]} radius={6} pathOptions={{ color: '#2e7d32', fillColor: '#2e7d32', fillOpacity: 1 }} />
       <CircleMarker center={latLngs[latLngs.length - 1]} radius={6} pathOptions={{ color: '#c62828', fillColor: '#c62828', fillOpacity: 1 }} />
     </MapContainer>
