@@ -45,6 +45,8 @@ interface Fixtures {
     today: string
     linked: { status: string; isDeleted: boolean } | null
     expected: string
+    /** Причина пропуска (этап 3г). */
+    skipReason?: string | null
   }[]
   weeks: {
     name: string
@@ -130,6 +132,7 @@ for (const c of fixtures.status) {
     targetDistanceMeters: null,
     sortOrder: 0,
     isDeleted: false,
+    skipReason: c.skipReason ?? null,
   }
   const linked = c.linked
     ? toWorkout({
@@ -149,7 +152,9 @@ for (const c of fixtures.status) {
 for (const c of fixtures.weeks) {
   const workouts = c.workouts.map(toWorkout)
   const e = c.expected
-  eq(c.name, 'progress', e.progress, planProgress(c.sessions, workouts, c.range, c.timeZone))
+  // Пропуски с причиной (этап 3г) в общих примерах недель не задаются — сверяем остальные поля.
+  const { skippedByReason: _skips, ...progress } = planProgress(c.sessions, workouts, c.range, c.timeZone)
+  eq(c.name, 'progress', e.progress, progress)
   const current = loadIn(workouts, c.range, c.timeZone)
   const previous = loadIn(
     workouts,

@@ -10,7 +10,7 @@ import { AuthFlow } from '../features/auth/AuthFlow'
 import { formatKm, formatTotalDuration, monthTitle, shortRangeTitle } from '../features/diary/diaryFormat'
 import { TimeInZones } from '../features/diary/HeartRateViews'
 import { usePlannedSessions, useWorkouts } from '../features/diary/hooks'
-import { loadCoverageText, planProgressText, workoutsCountText } from '../features/diary/diaryFormat'
+import { SKIP_REASON_LABELS, loadCoverageText, planProgressText, workoutsCountText } from '../features/diary/diaryFormat'
 import { planProgress } from '../lib/diaryPlan'
 import { loadBuckets, loadOf, type LoadBucket } from '../lib/trainingLoad'
 import { sportColor, sportTypeShortLabel } from '../features/diary/labels'
@@ -264,6 +264,19 @@ export function DiaryStatsPage() {
                 </p>
               )}
             </Section>
+
+            {Object.keys(computed.plan.skippedByReason).length > 0 && (
+              <Section title="Пропуски">
+                {Object.entries(SKIP_REASON_LABELS)
+                  .filter(([r]) => computed.plan.skippedByReason[r])
+                  .map(([r, label]) => (
+                    <p key={r} className="text-sm text-fg">
+                      {label[0].toUpperCase() + label.slice(1)} — {computed.plan.skippedByReason[r]}
+                    </p>
+                  ))}
+                <p className="text-xs text-on-surface-variant">Пропущенные с причиной не считаются невыполненными.</p>
+              </Section>
+            )}
 
             {computed.load.workoutsCount > 0 && (
               <Section title={period.type === 'WEEK' ? 'Нагрузка по дням' : 'Нагрузка по неделям'}>

@@ -8,7 +8,10 @@ import { Loading } from '../components/Loading'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { BlockEditorDialog } from '../features/diary/BlockEditorDialog'
 import { formatTotalDuration } from '../features/diary/diaryFormat'
-import { usePlannedSessions, useSeasons, useTrainingBlocks, useWorkouts } from '../features/diary/hooks'
+import { usePlanTemplates, usePlannedSessions, useSeasons, useTrainingBlocks, useWorkouts } from '../features/diary/hooks'
+import { BlockTemplateFill } from '../features/diary/BlockTemplateFill'
+import { planTemplateRepository } from '../api/planTemplateRepository'
+import { templateVolumeSeconds } from '../lib/weekPlanning'
 import { sportColor, sportTypeLabel } from '../features/diary/labels'
 import { PHASE_COLORS, PHASE_LABELS, blockSummaryText } from '../features/diary/seasonFormat'
 import { analytics } from '../lib/analytics/analytics'
@@ -43,6 +46,7 @@ export function DiarySeasonPage() {
   const { data: blocks } = useTrainingBlocks()
   const { data: workouts } = useWorkouts()
   const { data: plan } = usePlannedSessions()
+  const { data: templates } = usePlanTemplates()
   const todayDate = today()
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [draft, setDraft] = useState<SeasonDraft | null>(null)
@@ -311,6 +315,28 @@ export function DiarySeasonPage() {
               </span>
             </button>
           ))}
+
+          <h2 className="text-base font-medium">Шаблоны</h2>
+          {(templates ?? []).length === 0 && (
+            <p className="text-sm text-on-surface-variant">Сохраните неделю как шаблон в календаре — кнопка «Неделя…».</p>
+          )}
+          {(templates ?? []).map((t) => (
+            <div key={t.id} className="flex items-center gap-2 text-sm">
+              <span className="flex-1">
+                {t.title} · {t.sessions.length} трен. · {formatTotalDuration(templateVolumeSeconds(t))}
+              </span>
+              <button
+                type="button"
+                className="text-error"
+                onClick={async () => {
+                  await planTemplateRepository.delete(t.id)
+                  await queryClient.invalidateQueries({ queryKey: ['plan-templates'] })
+                }}
+              >
+                Удалить
+              </button>
+            </div>
+          ))}
         </>
       )}
 
@@ -369,6 +395,11 @@ export function DiarySeasonPage() {
           seasons={seasons ?? []}
           blocks={blocks ?? []}
           onClose={() => setEditing(null)}
+          extra={
+            editing.block && (
+              <BlockTemplateFill block={editing.block} sessions={plan ?? []} workouts={workouts ?? []} />
+            )
+          }
         />
       )}
     </div>

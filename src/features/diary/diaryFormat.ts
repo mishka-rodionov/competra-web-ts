@@ -174,12 +174,43 @@ export const PLAN_STATUS_LABELS: Record<PlannedSessionStatus, string> = {
   MISSED: 'Пропущена',
   TODAY: 'Сегодня',
   UPCOMING: 'Впереди',
+  SKIPPED: 'Пропущена',
+}
+
+/** Причины пропуска строчными (этап 3г) — как на Android. */
+export const SKIP_REASON_LABELS: Record<string, string> = {
+  ILLNESS: 'болезнь',
+  INJURY: 'травма',
+  FATIGUE: 'усталость',
+  WEATHER: 'погода',
+  WORK: 'работа',
+  FAMILY: 'семья',
+  OTHER: 'другое',
+}
+
+/** «1 — болезнь, 2 — работа» в порядке причин. */
+export function skipsText(skips: Record<string, number>): string {
+  return Object.keys(SKIP_REASON_LABELS)
+    .filter((r) => skips[r])
+    .map((r) => `${skips[r]} — ${SKIP_REASON_LABELS[r]}`)
+    .join(', ')
+}
+
+/** Статус с причиной: «Пропущу: болезнь» (сегодня и позже), «Пропущена: болезнь». */
+export function plannedStatusText(
+  s: { plannedDate: string; skipReason?: string | null },
+  status: PlannedSessionStatus,
+  todayDate: string,
+): string {
+  if (status !== 'SKIPPED' || !s.skipReason) return PLAN_STATUS_LABELS[status]
+  return `${s.plannedDate < todayDate ? 'Пропущена' : 'Пропущу'}: ${SKIP_REASON_LABELS[s.skipReason] ?? 'другое'}`
 }
 
 /** «План 6 ч · сделано 4 ч 40 мин (78 %) · 4 из 5»; без длительностей — «План: выполнено 4 из 5»; без плана — null. */
 export function planProgressText(p: PlanProgress): string | null {
   if (p.plannedCount === 0) return null
-  const done = `${p.doneCount} из ${p.plannedCount}`
+  const skips = p.skippedByReason && Object.keys(p.skippedByReason).length ? ` (${skipsText(p.skippedByReason)})` : ''
+  const done = `${p.doneCount} из ${p.plannedCount}${skips}`
   if (p.plannedDurationSeconds <= 0) return `План: выполнено ${done}`
   const percent = p.percent != null ? ` (${p.percent} %)` : ''
   return `План ${formatTotalDuration(p.plannedDurationSeconds)} · сделано ${formatTotalDuration(p.doneDurationSeconds)}${percent} · ${done}`

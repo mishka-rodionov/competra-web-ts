@@ -19,6 +19,13 @@ export const plannedSessionRepository = {
     )
   },
 
+  /** Upsert нескольких плановых одним запросом (копирование недели, шаблон); ответ — в том же порядке. */
+  saveAll(requests: PlannedSessionRequest[]) {
+    return safeApiCall(() =>
+      authRequest<PlannedSession[]>('/diary/planned-sessions', { method: 'POST', body: JSON.stringify(requests) }),
+    )
+  },
+
   /** Мягкое удаление; ссылки тренировок на плановую сервер обнуляет. */
   delete(id: number) {
     return safeApiCallUnit(() => authRequest(`/diary/planned-sessions/${id}`, { method: 'DELETE' }))

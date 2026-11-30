@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   competitionDays,
   inRange,
@@ -28,6 +28,7 @@ import { sportTypeShortLabel } from './labels'
 import { PlannedMark, PlannedSessionCard } from './PlanViews'
 import { SportMark, WorkoutCard } from './WorkoutCard'
 import { weekPlanLines } from './weekPlan'
+import { WeekPlanDialogs } from './WeekPlanDialogs'
 
 const MAX_MARKS = 3
 
@@ -83,6 +84,7 @@ export function DiaryCalendar({
   onOpenPlanned,
   onRecordPlanned,
 }: Props) {
+  const [weekMenu, setWeekMenu] = useState<string | null>(null)
   const byDay = useMemo(() => workoutsByDay(workouts), [workouts])
   const plannedByDay = useMemo(() => plannedSessionsByDay(plannedSessions), [plannedSessions])
   const linked = useMemo(() => linkedWorkouts(workouts), [workouts])
@@ -262,7 +264,21 @@ export function DiaryCalendar({
       </div>
 
       <div>
-        <div className="text-sm font-medium text-fg">Неделя {shortRangeTitle(selectedWeek, currentYear)}</div>
+        <div className="flex items-center gap-2">
+          <div className="text-sm font-medium text-fg">Неделя {shortRangeTitle(selectedWeek, currentYear)}</div>
+          {/* Копирование недели и шаблоны (этап 3д). */}
+          <button type="button" className="text-sm text-primary" onClick={() => setWeekMenu(selectedWeek.start)}>
+            Неделя…
+          </button>
+        </div>
+        {weekMenu && (
+          <WeekPlanDialogs
+            monday={weekMenu}
+            sessions={plannedSessions}
+            workouts={workouts}
+            onClose={() => setWeekMenu(null)}
+          />
+        )}
         <div className="text-sm text-on-surface-variant">{totalsSummaryText(selectedWeekTotals)}</div>
         {weekPlanLines(plannedSessions, workouts, selectedWeek).map((line) => (
           <div key={line} className="text-sm text-on-surface-variant">

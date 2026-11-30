@@ -1,8 +1,21 @@
 import type { PlannedSessionStatus } from '../../lib/diaryPlan'
 import type { PlannedSession } from '../../types/plannedSession'
 import type { Workout } from '../../types/workout'
-import { PLAN_STATUS_LABELS, plannedTargetsText, plannedTitle, raceResultLine, workoutFactText } from './diaryFormat'
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { plannedSessionRepository } from '../../api/plannedSessionRepository'
+import { analytics } from '../../lib/analytics/analytics'
+import { AnalyticsEvents } from '../../lib/analytics/events'
+import {
+  SKIP_REASON_LABELS,
+  plannedStatusText,
+  plannedTargetsText,
+  plannedTitle,
+  raceResultLine,
+  workoutFactText,
+} from './diaryFormat'
 import { useRaceResults } from './hooks'
+import { today } from '../../lib/diaryStats'
 import { rpeLabel, sportColor, sportTypeLabel } from './labels'
 
 /** Серый контур пропущенной плановой (как на Android). */
@@ -18,7 +31,7 @@ export function PlannedMark({
   status: PlannedSessionStatus
   size?: number
 }) {
-  const color = status === 'MISSED' ? MISSED_COLOR : sportColor(session.sportType)
+  const color = status === 'MISSED' || status === 'SKIPPED' ? MISSED_COLOR : sportColor(session.sportType)
   return (
     <span
       className="inline-block shrink-0 rounded-full"
@@ -45,6 +58,8 @@ export function PlannedSessionCard({
   onRecord: () => void
 }) {
   const { data: raceResults } = useRaceResults()
+  const queryClient = useQueryClient()
+  const [skipping, setSkipping] = useState(false)
   const targets = plannedTargetsText(session)
   const fact = linked ? workoutFactText(linked) : ''
   // Результат старта: из тренировки-старта, иначе — из результатов соревнования (до синка тренировки).
@@ -67,24 +82,126 @@ export function PlannedSessionCard({
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col gap-1 text-left">
         <span className="text-base font-medium text-fg">{plannedTitle(session)}</span>
         <span className={`text-sm ${statusColor}`}>
-          {sportTypeLabel(session.sportType)} · {PLAN_STATUS_LABELS[status]}
+          {sportTypeLabel(session.sportType)} · {plannedStatusText(session, status, today())}
         </span>
         {line && <span className="text-sm text-on-surface-variant">{line}</span>}
         {result && <span className="text-sm text-on-surface-variant">{result}</span>}
+        {status === 'SKIPPED' && session.skipNote && (
+          <span className="text-sm text-on-surface-variant">{session.skipNote}</span>
+        )}
         {!linked && !result && session.description?.trim() && (
           <span className="line-clamp-2 text-sm text-on-surface-variant">{session.description}</span>
         )}
       </button>
-      {(status === 'TODAY' || status === 'MISSED') && (
-        <button
-          type="button"
-          onClick={onRecord}
-          className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
-        >
-          Записать
-        </button>
+      <div className="flex flex-col items-end gap-1">
+        {(status === 'TODAY' || status === 'MISSED') && (
+          <button
+            type="button"
+            onClick={onRecord}
+            className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
+          >
+            Записать
+          </button>
+        )}
+        {status === 'SKIPPED' ? (
+          <button type="button" className="text-sm text-primary" onClick={() => saveSkip(null, null)}>
+            Отменить пропуск
+          </button>
+        ) : (
+          status !== 'DONE' &&
+          !session.sourceCompetitionId && (
+            <button type="button" className="text-sm text-primary" onClick={() => setSkipping(true)}>
+              Пропущу…
+            </button>
+          )
+        )}
+      </div>
+      {skipping && (
+        <SkipDialog
+          session={session}
+          onConfirm={(reason, note) => {
+            setSkipping(false)
+            void saveSkip(reason, note)
+          }}
+          onClose={() => setSkipping(false)}
+        />
       )}
     </div>
+  )
+
+  /** «Пропущу…» / «Отменить пропуск»: upsert плановой с причиной (этап 3г). */
+  async function saveSkip(reason: string | null, note: string | null) {
+    const result = await plannedSessionRepository.save({
+      plannedSessionId: session.id,
+      plannedDate: session.plannedDate,
+      sportType: session.sportType,
+      workoutType: session.workoutType,
+      trainingKind: session.trainingKind,
+      title: session.title,
+      description: session.description,
+      targetDurationSeconds: session.targetDurationSeconds,
+      targetDistanceMeters: session.targetDistanceMeters,
+      targetIntensityType: session.targetIntensityType,
+      targetIntensityValue: session.targetIntensityValue,
+      trainingCourseId: session.trainingCourseId,
+      sortOrder: session.sortOrder,
+      racePriority: session.racePriority ?? null,
+      skipReason: reason,
+      skipNote: note,
+    })
+    if (result.kind === 'success') {
+      if (reason) analytics.trackEvent(AnalyticsEvents.diaryPlannedSessionSkipped(reason))
+      await queryClient.invalidateQueries({ queryKey: ['planned-sessions'] })
+    }
+  }
+}
+
+/** «Пропущу…»: причина и необязательная заметка. */
+function SkipDialog({
+  session,
+  onConfirm,
+  onClose,
+}: {
+  session: PlannedSession
+  onConfirm: (reason: string, note: string | null) => void
+  onClose: () => void
+}) {
+  const [reason, setReason] = useState(session.skipReason ?? 'ILLNESS')
+  const [note, setNote] = useState(session.skipNote ?? '')
+  return (
+    <Modal title={`Пропущу «${plannedTitle(session)}»`} onClose={onClose}>
+      <div className="flex flex-wrap gap-1.5">
+        {Object.entries(SKIP_REASON_LABELS).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setReason(value)}
+            className={`rounded-full border px-3 py-1 text-sm ${reason === value ? 'border-primary bg-primary text-on-primary' : 'border-outline text-fg'}`}
+          >
+            {label[0].toUpperCase() + label.slice(1)}
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={note}
+        maxLength={500}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="Заметка (необязательно)"
+        className="rounded-md border border-outline bg-surface px-3 py-2 text-fg"
+      />
+      <div className="flex gap-2">
+        <button type="button" onClick={onClose} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg">
+          Отмена
+        </button>
+        <button
+          type="button"
+          onClick={() => onConfirm(reason, note.trim() || null)}
+          className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary"
+        >
+          Пропущу
+        </button>
+      </div>
+    </Modal>
   )
 }
 

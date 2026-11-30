@@ -273,6 +273,21 @@ export const AnalyticsEvents = {
       is_new: isNew,
     },
   }),
+  /** «Пропущу» на плановой (этап 3г); заметка не передаётся. */
+  diaryPlannedSessionSkipped: (reason: string): AnalyticsEvent => ({
+    name: 'diary_planned_session_skipped',
+    params: { reason: reason.toLowerCase() },
+  }),
+  /** Скопирована неделя плана (этап 3д). */
+  diaryWeekCopied: (mode: 'replace' | 'append', sessionsCount: number): AnalyticsEvent => ({
+    name: 'diary_week_copied',
+    params: { mode, sessions_count: sessionsCount },
+  }),
+  /** Применён шаблон недели (этап 3д). */
+  diaryTemplateApplied: (target: 'week' | 'block', sessionsCount: number): AnalyticsEvent => ({
+    name: 'diary_template_applied',
+    params: { target, sessions_count: sessionsCount },
+  }),
   /** В «Статистике» выбран период (period: week / month / year). */
   diaryStatsPeriodChanged: (period: 'week' | 'month' | 'year'): AnalyticsEvent => ({
     name: 'diary_stats_period_changed',

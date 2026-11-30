@@ -6,6 +6,8 @@ import { diaryRepository } from '../../api/diaryRepository'
 import { useIsLoggedIn } from '../../auth/useIsLoggedIn'
 import { raceResultRepository } from '../../api/raceResultRepository'
 import { seasonRepository } from '../../api/seasonRepository'
+import { planTemplateRepository } from '../../api/planTemplateRepository'
+import type { PlannedSessionRequest } from '../../types/plannedSession'
 
 export function useWorkouts() {
   const isLoggedIn = useIsLoggedIn()
@@ -173,4 +175,32 @@ export function useTrainingBlocks() {
     },
     enabled: isLoggedIn,
   })
+}
+
+/** Шаблоны недели (без удалённых), этап 3д. */
+export function usePlanTemplates() {
+  const isLoggedIn = useIsLoggedIn()
+  return useQuery({
+    queryKey: ['plan-templates'],
+    queryFn: async () => {
+      const result = await planTemplateRepository.getAll()
+      if (result.kind === 'error') throw new Error(result.message)
+      return result.data.filter((t) => !t.isDeleted).sort((a, b) => a.title.localeCompare(b.title))
+    },
+    enabled: isLoggedIn,
+  })
+}
+
+/**
+ * Копирование недели / заполнение из шаблона: сохраняет новые плановые (одним запросом) и мягко удаляет
+ * заменяемые. Возвращает число созданных.
+ */
+export function useApplyPlanChange() {
+  const queryClient = useQueryClient()
+  return async (toCreate: PlannedSessionRequest[], toDelete: { id: number }[]): Promise<number> => {
+    for (const s of toDelete) await plannedSessionRepository.delete(s.id)
+    const result = toCreate.length ? await plannedSessionRepository.saveAll(toCreate) : null
+    await queryClient.invalidateQueries({ queryKey: ['planned-sessions'] })
+    return result?.kind === 'success' ? result.data.length : 0
+  }
 }

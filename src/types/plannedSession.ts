@@ -26,6 +26,9 @@ export interface PlannedSession {
   sourceCompetitionId?: string | null
   /** День многодневного соревнования (0 — первый). */
   sourceDay?: number | null
+  /** Причина пропуска «Пропущу…» (этап 3г): ILLNESS / INJURY / FATIGUE / WEATHER / WORK / FAMILY / OTHER. */
+  skipReason?: string | null
+  skipNote?: string | null
   /** Удалённые тоже приходят (для синка телефона) — веб их отфильтровывает. */
   isDeleted: boolean
   updatedAt: number
@@ -46,4 +49,7 @@ export interface PlannedSessionRequest {
   trainingCourseId: number | null
   sortOrder: number
   racePriority: string | null
+  /** Веб шлёт всегда: отсутствующее поле сбросило бы пропуск. */
+  skipReason: string | null
+  skipNote: string | null
 }

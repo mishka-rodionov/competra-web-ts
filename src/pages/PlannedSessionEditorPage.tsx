@@ -137,6 +137,9 @@ export function PlannedSessionEditorPage() {
       trainingCourseId: isAzimuth ? form.trainingCourseId : null,
       sortOrder: existing?.sortOrder ?? 0,
       racePriority: form.workoutType === 'RACE' ? form.racePriority : null,
+      // Пропуск ставится на карточке — редактор его сохраняет как есть.
+      skipReason: existing?.skipReason ?? null,
+      skipNote: existing?.skipNote ?? null,
     })
     if (result.kind === 'success') {
       analytics.trackEvent(

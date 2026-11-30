@@ -23,21 +23,27 @@ export interface PlanSession {
   targetDistanceMeters: number | null
   sortOrder: number
   isDeleted: boolean
+  /** Причина пропуска (этап 3г): ILLNESS / INJURY / FATIGUE / WEATHER / WORK / FAMILY / OTHER. */
+  skipReason?: string | null
 }
 
-export type PlannedSessionStatus = 'DONE' | 'MISSED' | 'TODAY' | 'UPCOMING'
+export type PlannedSessionStatus = 'DONE' | 'MISSED' | 'TODAY' | 'UPCOMING' | 'SKIPPED'
 
 function isDone(w: StatsWorkout): boolean {
   return w.status === 'COMPLETED' && !w.isDeleted
 }
 
-/** Статус плановой: привязана выполненная — DONE; день прошёл — MISSED; иначе TODAY / UPCOMING. */
+/**
+ * Статус плановой: привязана выполненная — DONE; есть причина пропуска — SKIPPED (этап 3г); день прошёл — MISSED;
+ * иначе TODAY / UPCOMING.
+ */
 export function plannedSessionStatus(
   session: PlanSession,
   linked: StatsWorkout | null | undefined,
   todayDate: LocalDate,
 ): PlannedSessionStatus {
   if (linked && isDone(linked)) return 'DONE'
+  if (session.skipReason) return 'SKIPPED'
   if (session.plannedDate < todayDate) return 'MISSED'
   if (session.plannedDate === todayDate) return 'TODAY'
   return 'UPCOMING'
@@ -79,6 +85,8 @@ export interface PlanProgress {
   doneDurationSeconds: number
   /** done / planned, %, `Math.round`; `null` — в плане нет длительностей. */
   percent: number | null
+  /** Пропущенные с причиной (без привязанной тренировки) по причинам — «4 из 5 (1 — болезнь)». */
+  skippedByReason: Record<string, number>
 }
 
 export function planProgress(
@@ -103,7 +111,14 @@ export function planProgress(
     plannedDurationSeconds: plannedDuration,
     doneDurationSeconds: doneDuration,
     percent: plannedDuration > 0 ? Math.round((doneDuration * 100) / plannedDuration) : null,
+    skippedByReason: countSkips(planned.filter((s) => !linked.has(s.id))),
   }
+}
+
+function countSkips(sessions: PlanSession[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const s of sessions) if (s.skipReason) out[s.skipReason] = (out[s.skipReason] ?? 0) + 1
+  return out
 }
 
 /** Вопрос после сохранения: плановые того же вида на день тренировки, ещё не выполненные. */
