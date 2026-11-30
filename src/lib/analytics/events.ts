@@ -254,6 +254,25 @@ export const AnalyticsEvents = {
     name: 'diary_form_opened',
     params: { history_days: historyDays },
   }),
+  /** Сохранён сезон (этап 3а). */
+  diarySeasonSaved: (isNew: boolean): AnalyticsEvent => ({ name: 'diary_season_saved', params: { is_new: isNew } }),
+  /** Сохранён блок плана (этап 3а); название и заметки не передаются. */
+  diaryBlockSaved: (
+    phase: string,
+    weeksCount: number,
+    hasTargetVolume: boolean,
+    hasZoneTarget: boolean,
+    isNew: boolean,
+  ): AnalyticsEvent => ({
+    name: 'diary_block_saved',
+    params: {
+      phase: phase.toLowerCase(),
+      weeks_count: weeksCount,
+      has_target_volume: hasTargetVolume,
+      has_zone_target: hasZoneTarget,
+      is_new: isNew,
+    },
+  }),
   /** В «Статистике» выбран период (period: week / month / year). */
   diaryStatsPeriodChanged: (period: 'week' | 'month' | 'year'): AnalyticsEvent => ({
     name: 'diary_stats_period_changed',

@@ -5,6 +5,7 @@ import { competitionRepository } from '../../api/competitionRepository'
 import { diaryRepository } from '../../api/diaryRepository'
 import { useIsLoggedIn } from '../../auth/useIsLoggedIn'
 import { raceResultRepository } from '../../api/raceResultRepository'
+import { seasonRepository } from '../../api/seasonRepository'
 
 export function useWorkouts() {
   const isLoggedIn = useIsLoggedIn()
@@ -141,6 +142,34 @@ export function useRaceResults() {
       const result = await raceResultRepository.getAll()
       if (result.kind === 'error') throw new Error(result.message)
       return new Map(result.data.map((r) => [r.competitionId, r]))
+    },
+    enabled: isLoggedIn,
+  })
+}
+
+/** Сезоны (без удалённых), новые сверху (этап 3а). */
+export function useSeasons() {
+  const isLoggedIn = useIsLoggedIn()
+  return useQuery({
+    queryKey: ['seasons'],
+    queryFn: async () => {
+      const result = await seasonRepository.getSeasons()
+      if (result.kind === 'error') throw new Error(result.message)
+      return result.data.filter((s) => !s.isDeleted).sort((a, b) => b.startDate.localeCompare(a.startDate))
+    },
+    enabled: isLoggedIn,
+  })
+}
+
+/** Блоки плана (без удалённых), по дате начала. */
+export function useTrainingBlocks() {
+  const isLoggedIn = useIsLoggedIn()
+  return useQuery({
+    queryKey: ['training-blocks'],
+    queryFn: async () => {
+      const result = await seasonRepository.getBlocks()
+      if (result.kind === 'error') throw new Error(result.message)
+      return result.data.filter((b) => !b.isDeleted).sort((a, b) => a.startDate.localeCompare(b.startDate))
     },
     enabled: isLoggedIn,
   })

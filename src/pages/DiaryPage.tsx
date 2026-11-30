@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -37,10 +37,14 @@ export function DiaryPage() {
   const navigate = useNavigate()
   const isLoggedIn = useIsLoggedIn()
   const { data: workouts, isLoading, isError, error } = useWorkouts()
-  const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode)
+  // «В календаре» из годового графика: /diary?date=YYYY-MM-DD открывает календарь на этой неделе.
+  const [searchParams] = useSearchParams()
+  const dateParam = searchParams.get('date')
+  const initialDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null
+  const [viewMode, setViewMode] = useState<ViewMode>(() => (initialDate ? 'calendar' : loadViewMode()))
   const todayDate = today()
-  const [selectedDate, setSelectedDate] = useState<LocalDate>(todayDate)
-  const [month, setMonth] = useState(todayDate.slice(0, 7))
+  const [selectedDate, setSelectedDate] = useState<LocalDate>(initialDate ?? todayDate)
+  const [month, setMonth] = useState((initialDate ?? todayDate).slice(0, 7))
   const { data: starts } = useRegisteredStarts()
   const { data: plannedSessions } = usePlannedSessions()
 
@@ -82,6 +86,13 @@ export function DiaryPage() {
       <header className="flex items-center justify-between gap-2 border-b border-outline-variant px-4 py-3">
         <h1 className="text-lg font-medium text-fg">Тренировочный дневник</h1>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/diary/season')}
+            className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
+          >
+            Сезон
+          </button>
           <button
             type="button"
             onClick={() => navigate('/diary/form')}

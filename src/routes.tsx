@@ -12,6 +12,7 @@ import { CreateClubPage } from './pages/CreateClubPage'
 import { CreateCompetitionPage } from './pages/CreateCompetitionPage'
 import { DiaryPage } from './pages/DiaryPage'
 import { DiaryFormPage } from './pages/DiaryFormPage'
+import { DiarySeasonPage } from './pages/DiarySeasonPage'
 import { DiaryStatsPage } from './pages/DiaryStatsPage'
 import { GroupMappingPage } from './pages/GroupMappingPage'
 import { GroupSplitsTablePage } from './pages/GroupSplitsTablePage'
@@ -81,6 +82,7 @@ export const router = createHashRouter([
   { path: '/diary/create', element: <WorkoutEditorPage /> },
   { path: '/diary/stats', element: <DiaryStatsPage /> },
   { path: '/diary/form', element: <DiaryFormPage /> },
+  { path: '/diary/season', element: <DiarySeasonPage /> },
   { path: '/diary/plan/create', element: <PlannedSessionEditorPage /> },
   { path: '/diary/plan/:id/edit', element: <PlannedSessionEditorPage /> },
   { path: '/diary/:id', element: <WorkoutDetailPage /> },

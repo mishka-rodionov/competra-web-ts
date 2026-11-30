@@ -7,7 +7,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { FRESHNESS_COLORS, FRESHNESS_LABELS, freshnessText } from '../features/diary/formFormat'
-import { usePlannedSessions, useWorkouts } from '../features/diary/hooks'
+import { usePlannedSessions, useSeasons, useWorkouts } from '../features/diary/hooks'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
 import '../lib/chartSetup'
@@ -46,7 +46,11 @@ export function DiaryFormPage() {
   const [range, setRange] = useState<Range>('days90')
   const todayDate = today()
 
-  const season = useMemo(() => defaultSeason(todayDate), [todayDate])
+  const { data: seasons } = useSeasons()
+  const season = useMemo(
+    () => seasons?.find((s) => s.startDate <= todayDate && s.endDate >= todayDate) ?? defaultSeason(todayDate),
+    [seasons, todayDate],
+  )
   const days =
     range === 'days90'
       ? 90
