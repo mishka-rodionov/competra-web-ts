@@ -247,6 +247,8 @@ export const AnalyticsEvents = {
     name: 'diary_workout_rpe_set',
     params: { rpe, source },
   }),
+  /** Показана шторка RPE для тренировки-старта, созданной сервером из результатов (этап 3в). */
+  diaryRaceWorkoutRpePrompted: (): AnalyticsEvent => ({ name: 'diary_race_workout_rpe_prompted', params: {} }),
   /** В «Статистике» выбран период (period: week / month / year). */
   diaryStatsPeriodChanged: (period: 'week' | 'month' | 'year'): AnalyticsEvent => ({
     name: 'diary_stats_period_changed',

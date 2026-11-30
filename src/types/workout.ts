@@ -49,6 +49,12 @@ export interface Workout {
   workoutType?: string | null
   /** Субъективная тяжесть 1–10. */
   rpe?: number | null
+  /** APP / MANUAL / FILE / COMPETITION (этап 3в); тренировку-старт (COMPETITION) создаёт сервер из результатов. */
+  source?: string | null
+  /** У тренировки-старта — id участника соревнования. */
+  externalId?: string | null
+  /** Соревнование тренировки-старта — ссылка «Результаты соревнования». */
+  sourceCompetitionId?: string | null
   /** Надгробие удалённой (веб `includeDeleted` не передаёт, поэтому их не получает). */
   isDeleted?: boolean
   runDetails: RunDetails | null
@@ -100,6 +106,8 @@ export interface WorkoutRequest {
   plannedSessionId: number | null
   workoutType: string | null
   rpe: number | null
+  /** APP / MANUAL / FILE; null — не менять (COMPETITION ставит только сервер). */
+  source?: string | null
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null

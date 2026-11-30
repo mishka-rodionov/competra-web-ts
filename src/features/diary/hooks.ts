@@ -4,6 +4,7 @@ import type { Workout, WorkoutRequest } from '../../types/workout'
 import { competitionRepository } from '../../api/competitionRepository'
 import { diaryRepository } from '../../api/diaryRepository'
 import { useIsLoggedIn } from '../../auth/useIsLoggedIn'
+import { raceResultRepository } from '../../api/raceResultRepository'
 
 export function useWorkouts() {
   const isLoggedIn = useIsLoggedIn()
@@ -97,6 +98,8 @@ export function workoutToRequest(w: Workout, patch: Partial<WorkoutRequest> = {}
     plannedSessionId: w.plannedSessionId ?? null,
     workoutType: w.workoutType ?? null,
     rpe: w.rpe ?? null,
+    // Источник не меняем: COMPETITION сервер держит сам, остальное — как было.
+    source: null,
     runDetails: w.runDetails,
     bikeDetails: w.bikeDetails,
     skiDetails: w.skiDetails,
@@ -124,6 +127,20 @@ export function useTrainingCourses() {
       const result = await diaryRepository.getTrainingCourses()
       if (result.kind === 'error') throw new Error(result.message)
       return result.data.filter((c) => !c.isDeleted)
+    },
+    enabled: isLoggedIn,
+  })
+}
+
+/** Результаты стартов Competra по id соревнования — строка результата на карточке плановой «Старт» (этап 3в). */
+export function useRaceResults() {
+  const isLoggedIn = useIsLoggedIn()
+  return useQuery({
+    queryKey: ['race-results'],
+    queryFn: async () => {
+      const result = await raceResultRepository.getAll()
+      if (result.kind === 'error') throw new Error(result.message)
+      return new Map(result.data.map((r) => [r.competitionId, r]))
     },
     enabled: isLoggedIn,
   })

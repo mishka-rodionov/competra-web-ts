@@ -9,6 +9,7 @@ import { DiaryCalendar } from '../features/diary/DiaryCalendar'
 import { shortRangeTitle, totalsSummaryText } from '../features/diary/diaryFormat'
 import { usePlannedSessions, useRegisteredStarts, useWorkouts } from '../features/diary/hooks'
 import { PlannedSessionCard } from '../features/diary/PlanViews'
+import { RaceRpePrompt } from '../features/diary/RaceRpePrompt'
 import { WorkoutCard } from '../features/diary/WorkoutCard'
 import { linkedWorkouts, plannedSessionStatus, upcomingPlannedSessions } from '../lib/diaryPlan'
 import { weekPlanLines } from '../features/diary/weekPlan'
@@ -76,6 +77,7 @@ export function DiaryPage() {
 
   return (
     <div className="flex min-h-full flex-col">
+      {workouts && <RaceRpePrompt workouts={workouts} />}
       <header className="flex items-center justify-between gap-2 border-b border-outline-variant px-4 py-3">
         <h1 className="text-lg font-medium text-fg">Тренировочный дневник</h1>
         <div className="flex items-center gap-2">

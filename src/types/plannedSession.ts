@@ -20,6 +20,12 @@ export interface PlannedSession {
   targetIntensityValue: number | null
   trainingCourseId: number | null
   sortOrder: number
+  /** Приоритет старта A / B / C у плановой RACE (этап 3в). */
+  racePriority?: string | null
+  /** Соревнование Competra, из регистрации на которое сервер создал плановую: день, вид спорта и тип — от него. */
+  sourceCompetitionId?: string | null
+  /** День многодневного соревнования (0 — первый). */
+  sourceDay?: number | null
   /** Удалённые тоже приходят (для синка телефона) — веб их отфильтровывает. */
   isDeleted: boolean
   updatedAt: number
@@ -39,4 +45,5 @@ export interface PlannedSessionRequest {
   targetIntensityValue: number | null
   trainingCourseId: number | null
   sortOrder: number
+  racePriority: string | null
 }

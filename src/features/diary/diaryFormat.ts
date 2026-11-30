@@ -110,9 +110,29 @@ export function totalsSummaryText(totals: SportTotals): string {
 // ====== План и нагрузка (этап 2 training-plan.md) — те же тексты, что `PlanUi.kt` на Android ======
 
 /** Название плановой: «Интервалы 3×10′ Z4». */
-export function plannedTitle(s: { trainingKind: string; workoutType: string; title: string | null }): string {
+export function plannedTitle(s: {
+  trainingKind: string
+  workoutType: string
+  title: string | null
+  racePriority?: string | null
+}): string {
+  // Старт: «Старт · A · Иркутская весна» (этап 3в).
+  if (s.workoutType === 'RACE') {
+    return [workoutTypeLabel(s.workoutType), s.racePriority || null, s.title?.trim() || null].filter(Boolean).join(' · ')
+  }
   const type = s.trainingKind === 'AZIMUTH' ? 'Азимут' : workoutTypeLabel(s.workoutType)
   return [type, s.title?.trim() || null].filter(Boolean).join(' ')
+}
+
+/** Строка результата тренировки-старта — первая строка заметки, её пишет сервер; null — не старт. */
+export function raceResultLine(w: { source?: string | null; notes: string | null }): string | null {
+  if (w.source !== 'COMPETITION') return null
+  return w.notes?.split('\n')[0]?.trim() || null
+}
+
+/** Страница результатов соревнования. */
+export function competitionResultsPath(competitionId: string): string {
+  return `/competition/${competitionId}`
 }
 
 /** «Z2» / «RPE 7»; пусто — не задана. */

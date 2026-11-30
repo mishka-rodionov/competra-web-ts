@@ -1,7 +1,8 @@
 import type { PlannedSessionStatus } from '../../lib/diaryPlan'
 import type { PlannedSession } from '../../types/plannedSession'
 import type { Workout } from '../../types/workout'
-import { PLAN_STATUS_LABELS, plannedTargetsText, plannedTitle, workoutFactText } from './diaryFormat'
+import { PLAN_STATUS_LABELS, plannedTargetsText, plannedTitle, raceResultLine, workoutFactText } from './diaryFormat'
+import { useRaceResults } from './hooks'
 import { rpeLabel, sportColor, sportTypeLabel } from './labels'
 
 /** Серый контур пропущенной плановой (как на Android). */
@@ -43,8 +44,13 @@ export function PlannedSessionCard({
   onOpen: () => void
   onRecord: () => void
 }) {
+  const { data: raceResults } = useRaceResults()
   const targets = plannedTargetsText(session)
   const fact = linked ? workoutFactText(linked) : ''
+  // Результат старта: из тренировки-старта, иначе — из результатов соревнования (до синка тренировки).
+  const result =
+    (linked ? raceResultLine(linked) : null) ??
+    (session.sourceCompetitionId ? (raceResults?.get(session.sourceCompetitionId)?.resultLine ?? null) : null)
   const line =
     targets && fact
       ? `План ${targets} → ${fact}`
@@ -64,7 +70,8 @@ export function PlannedSessionCard({
           {sportTypeLabel(session.sportType)} · {PLAN_STATUS_LABELS[status]}
         </span>
         {line && <span className="text-sm text-on-surface-variant">{line}</span>}
-        {!linked && session.description?.trim() && (
+        {result && <span className="text-sm text-on-surface-variant">{result}</span>}
+        {!linked && !result && session.description?.trim() && (
           <span className="line-clamp-2 text-sm text-on-surface-variant">{session.description}</span>
         )}
       </button>

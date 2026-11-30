@@ -29,7 +29,15 @@ interface FormState {
   distanceKm: string
   intensityKind: IntensityKind
   intensityValue: number | null
+  /** Приоритет старта A / B / C — у типа «Старт» (этап 3в). */
+  racePriority: string
 }
+
+const RACE_PRIORITIES: [string, string, string][] = [
+  ['A', 'A — главный', 'Главный старт сезона: к нему считается прогноз свежести'],
+  ['B', 'B — важный', 'Важный старт'],
+  ['C', 'C — тренировочный', 'Тренировочный старт'],
+]
 
 function formFromSession(s: PlannedSession): FormState {
   return {
@@ -47,6 +55,7 @@ function formFromSession(s: PlannedSession): FormState {
         ? s.targetIntensityType
         : 'NONE',
     intensityValue: s.targetIntensityValue,
+    racePriority: s.racePriority ?? 'B',
   }
 }
 
@@ -80,6 +89,7 @@ export function PlannedSessionEditorPage() {
       distanceKm: '',
       intensityKind: 'NONE',
       intensityValue: null,
+      racePriority: 'B',
     }
   })
   const [loadedId, setLoadedId] = useState<number | null>(null)
@@ -126,6 +136,7 @@ export function PlannedSessionEditorPage() {
       targetIntensityValue: intensity ? form.intensityValue : null,
       trainingCourseId: isAzimuth ? form.trainingCourseId : null,
       sortOrder: existing?.sortOrder ?? 0,
+      racePriority: form.workoutType === 'RACE' ? form.racePriority : null,
     })
     if (result.kind === 'success') {
       analytics.trackEvent(
@@ -158,6 +169,9 @@ export function PlannedSessionEditorPage() {
     }
   }
 
+  // Старт из Competra: день, вид спорта и тип — от соревнования (сервер их и не примет).
+  const fromCompetition = existing?.sourceCompetitionId != null
+
   const range: number[] | null =
     form.intensityKind === 'HEART_RATE_ZONE'
       ? [1, 2, 3, 4, 5]
@@ -182,12 +196,18 @@ export function PlannedSessionEditorPage() {
           <input
             type="date"
             value={form.plannedDate}
+            disabled={fromCompetition}
             onChange={(e) => e.target.value && patch({ plannedDate: e.target.value })}
-            className="rounded-md border border-outline bg-surface px-3 py-2 text-fg"
+            className="rounded-md border border-outline bg-surface px-3 py-2 text-fg disabled:opacity-60"
           />
         </label>
+        {fromCompetition && (
+          <p className="text-sm text-on-surface-variant">
+            Старт из Competra: день, вид спорта и тип берутся из соревнования
+          </p>
+        )}
 
-        <LabeledSelect
+        {!fromCompetition && <LabeledSelect
           label="Вид спорта"
           value={form.sportType}
           options={SPORT_TYPE_OPTIONS}
@@ -199,9 +219,9 @@ export function PlannedSessionEditorPage() {
               distanceKm: hasDistance(sportType) ? form.distanceKm : '',
             })
           }
-        />
+        />}
 
-        {form.sportType === 'ORIENTEERING' && (
+        {form.sportType === 'ORIENTEERING' && !fromCompetition && (
           <label className="flex items-center gap-2 text-sm text-fg">
             <input
               type="checkbox"
@@ -227,13 +247,34 @@ export function PlannedSessionEditorPage() {
             onChange={(v) => patch({ trainingCourseId: v === 0 ? null : v })}
           />
         )}
-        {!form.isAzimuth && (
+        {!form.isAzimuth && !fromCompetition && (
           <LabeledSelect
             label="Тип тренировки"
             value={form.workoutType}
             options={WORKOUT_TYPE_OPTIONS}
             onChange={(workoutType) => patch({ workoutType })}
           />
+        )}
+
+        {form.workoutType === 'RACE' && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm text-on-surface-variant">Приоритет старта</span>
+            <div className="flex flex-wrap gap-2">
+              {RACE_PRIORITIES.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => patch({ racePriority: value })}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${form.racePriority === value ? 'border-primary bg-primary text-on-primary' : 'border-outline text-fg'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="text-sm text-on-surface-variant">
+              {RACE_PRIORITIES.find(([v]) => v === form.racePriority)?.[2]}
+            </span>
+          </div>
         )}
 
         <TextInput

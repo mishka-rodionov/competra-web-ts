@@ -12,7 +12,13 @@ import {
   workoutTypeLabel,
 } from '../features/diary/labels'
 import { usePlannedSessions, useSaveWorkoutPatch, useWorkout, useWorkouts } from '../features/diary/hooks'
-import { plannedTargetsText, plannedTitle, workoutFactText } from '../features/diary/diaryFormat'
+import {
+  competitionResultsPath,
+  plannedTargetsText,
+  plannedTitle,
+  raceResultLine,
+  workoutFactText,
+} from '../features/diary/diaryFormat'
 import { LinkToPlanDialog, RpePicker } from '../features/diary/PlanViews'
 import { linkCandidates } from '../lib/diaryPlan'
 import { sessionRpe, workoutTrimp } from '../lib/trainingLoad'
@@ -151,6 +157,17 @@ export function WorkoutDetailPage() {
 
           {!isPlanned && workout.workoutType && (
             <DetailRow label="Тип тренировки" value={workoutTypeLabel(workout.workoutType)} />
+          )}
+
+          {!isPlanned && raceResultLine(workout) && (
+            <div className="mt-2 flex flex-col gap-1 rounded-lg border border-outline-variant bg-surface p-4">
+              <DetailRow label="Результат старта" value={raceResultLine(workout) ?? ''} />
+              {workout.sourceCompetitionId && (
+                <Link to={competitionResultsPath(workout.sourceCompetitionId)} className="text-sm text-primary">
+                  Результаты соревнования
+                </Link>
+              )}
+            </div>
           )}
 
           {!isPlanned && (

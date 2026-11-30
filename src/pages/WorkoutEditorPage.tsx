@@ -212,6 +212,8 @@ export function WorkoutEditorPage() {
       plannedSessionId: form.plannedSessionId,
       workoutType: form.workoutType || null,
       rpe: form.rpe,
+      // Новая из веба — «вручную»; у существующей источник не меняем (тренировку-старт держит сервер).
+      source: workoutId == null ? 'MANUAL' : null,
       notes: form.notes.trim() || null,
       trackEncoded: form.trackEncoded,
       heartRateEncoded: form.heartRateEncoded,
