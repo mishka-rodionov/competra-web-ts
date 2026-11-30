@@ -1,6 +1,7 @@
 import { authRequest } from './client'
 import { safeApiCall, safeApiCallUnit } from './safeApiCall'
 import type { TrainingCourse, Workout, WorkoutRequest } from '../types/workout'
+import type { WorkoutImportResponse } from '../types/workoutImport'
 
 export const diaryRepository = {
   getWorkouts() {
@@ -11,6 +12,16 @@ export const diaryRepository = {
     return safeApiCall(() =>
       authRequest<Workout[]>('/diary/workouts', { method: 'POST', body: JSON.stringify([request]) }),
     )
+  },
+
+  /**
+   * Разбор файла FIT / GPX / TCX на сервере (этап 4а) — черновики, ничего не сохраняется. Ошибка разбора — код в
+   * `message`: UNSUPPORTED_FORMAT / CORRUPTED / NO_TIME / NO_ACTIVITY / FILE_TOO_LARGE.
+   */
+  importFile(file: File) {
+    const formData = new FormData()
+    formData.append('file', file, file.name)
+    return safeApiCall(() => authRequest<WorkoutImportResponse>('/diary/import', { method: 'POST', body: formData }))
   },
 
   deleteWorkout(id: number) {

@@ -238,14 +238,34 @@ export const AnalyticsEvents = {
     },
   }),
   /** Тренировка привязана к плану (source: started_from_plan / save_prompt / detail). */
-  diaryWorkoutLinkedToPlan: (source: 'started_from_plan' | 'save_prompt' | 'detail'): AnalyticsEvent => ({
+  diaryWorkoutLinkedToPlan: (
+    source: 'started_from_plan' | 'save_prompt' | 'detail' | 'import',
+  ): AnalyticsEvent => ({
     name: 'diary_workout_linked_to_plan',
     params: { source },
   }),
-  /** Поставлен RPE (source: after_save / editor) — субъективная оценка, не данные о здоровье. */
-  diaryWorkoutRpeSet: (rpe: number, source: 'after_save' | 'editor'): AnalyticsEvent => ({
+  /** Поставлен RPE (source: after_save / editor / import) — субъективная оценка, не данные о здоровье. */
+  diaryWorkoutRpeSet: (rpe: number, source: 'after_save' | 'editor' | 'import'): AnalyticsEvent => ({
     name: 'diary_workout_rpe_set',
     params: { rpe, source },
+  }),
+  /**
+   * Сохранена тренировка из файла FIT / GPX / TCX (этап 4а): новая или заменой трека и пульса у дубля. source_app —
+   * производитель из файла (garmin / polar / suunto / coros / wahoo / strava / other), без него параметра нет.
+   */
+  diaryWorkoutImported: (
+    format: string,
+    sourceApp: string | null | undefined,
+    isDuplicateReplace: boolean,
+    hasHeartRate: boolean,
+  ): AnalyticsEvent => ({
+    name: 'diary_workout_imported',
+    params: {
+      format: format.toLowerCase(),
+      ...(sourceApp ? { source_app: sourceApp } : {}),
+      is_duplicate_replace: isDuplicateReplace,
+      has_heart_rate: hasHeartRate,
+    },
   }),
   /** Показана шторка RPE для тренировки-старта, созданной сервером из результатов (этап 3в). */
   diaryRaceWorkoutRpePrompted: (): AnalyticsEvent => ({ name: 'diary_race_workout_rpe_prompted', params: {} }),

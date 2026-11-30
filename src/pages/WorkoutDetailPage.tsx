@@ -24,6 +24,7 @@ import { linkCandidates } from '../lib/diaryPlan'
 import { sessionRpe, workoutTrimp } from '../lib/trainingLoad'
 import { HeartRateChart, TimeInZones } from '../features/diary/HeartRateViews'
 import { AzimuthAnalysis } from '../features/diary/AzimuthAnalysis'
+import { LapsTable } from '../features/diary/LapsTable'
 import { useUserProfile } from '../features/profile/hooks'
 import { HeartRateCodec, heartRateZones, timeInZonesSec } from '../lib/heartRate'
 import { formatTime, toLocaleDateString } from '../lib/dateUtils'
@@ -159,6 +160,8 @@ export function WorkoutDetailPage() {
             <DetailRow label="Тип тренировки" value={workoutTypeLabel(workout.workoutType)} />
           )}
 
+          {workout.source === 'FILE' && <DetailRow label="Источник" value="Импорт из файла" />}
+
           {!isPlanned && raceResultLine(workout) && (
             <div className="mt-2 flex flex-col gap-1 rounded-lg border border-outline-variant bg-surface p-4">
               <DetailRow label="Результат старта" value={raceResultLine(workout) ?? ''} />
@@ -259,6 +262,10 @@ export function WorkoutDetailPage() {
                 Настроить зоны
               </Link>
             </div>
+          )}
+
+          {!isPlanned && workout.laps && workout.laps.length > 0 && (
+            <LapsTable laps={workout.laps} sportType={workout.sportType} />
           )}
 
           {!isPlanned && workout.trainingKind === 'AZIMUTH' && <AzimuthAnalysis workout={workout} />}

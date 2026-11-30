@@ -9,6 +9,22 @@ export interface BikeDetails {
   powerWatts: number | null
 }
 
+/**
+ * Круг тренировки (`workout_laps`, этап 4а): из импортированного файла FIT / TCX, позже — шаги структуры (4б).
+ * Секунды — от `startedAt` тренировки.
+ */
+export interface WorkoutLap {
+  lapIndex: number
+  stepIndex?: number | null
+  startOffsetSeconds: number
+  endOffsetSeconds: number
+  distanceMeters?: number | null
+  avgHeartRate?: number | null
+  avgPaceSecPerKm?: number | null
+  targetShare?: number | null
+  isManual?: boolean
+}
+
 /** style: "CLASSIC" | "SKATE" */
 export interface SkiDetails {
   style: string | null
@@ -57,6 +73,8 @@ export interface Workout {
   sourceCompetitionId?: string | null
   /** Надгробие удалённой (веб `includeDeleted` не передаёт, поэтому их не получает). */
   isDeleted?: boolean
+  /** Круги по порядку (этап 4а). */
+  laps?: WorkoutLap[]
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null
@@ -108,6 +126,8 @@ export interface WorkoutRequest {
   rpe: number | null
   /** APP / MANUAL / FILE; null — не менять (COMPETITION ставит только сервер). */
   source?: string | null
+  /** Круги — заменяют сохранённые целиком; поля нет — сервер круги не трогает (редактор их не шлёт). */
+  laps?: WorkoutLap[]
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null
