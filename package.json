@@ -10,6 +10,7 @@
     "check:azimuth": "node scripts/check-azimuth-fixtures.ts",
     "check:diary-stats": "node scripts/check-diary-stats.ts",
     "check:diary-load": "node scripts/check-diary-load.ts",
+    "check:diary-form": "node scripts/check-diary-form.ts",
     "format": "prettier --write .",
     "preview": "vite preview"
   },

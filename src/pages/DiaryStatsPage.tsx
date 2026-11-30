@@ -137,7 +137,10 @@ export function DiaryStatsPage() {
         <button type="button" onClick={() => navigate('/diary')} aria-label="Назад" className="px-2 text-xl">
           ←
         </button>
-        <h1 className="text-lg font-medium">Статистика</h1>
+        <h1 className="flex-1 text-lg font-medium">Статистика</h1>
+        <Link to="/diary/form" className="px-2 text-sm text-primary">
+          Форма
+        </Link>
       </header>
 
       <div className="flex flex-col gap-4 p-4">

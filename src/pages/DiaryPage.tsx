@@ -10,6 +10,7 @@ import { shortRangeTitle, totalsSummaryText } from '../features/diary/diaryForma
 import { usePlannedSessions, useRegisteredStarts, useWorkouts } from '../features/diary/hooks'
 import { PlannedSessionCard } from '../features/diary/PlanViews'
 import { RaceRpePrompt } from '../features/diary/RaceRpePrompt'
+import { FormCard } from '../features/diary/FormCard'
 import { WorkoutCard } from '../features/diary/WorkoutCard'
 import { linkedWorkouts, plannedSessionStatus, upcomingPlannedSessions } from '../lib/diaryPlan'
 import { weekPlanLines } from '../features/diary/weekPlan'
@@ -83,6 +84,13 @@ export function DiaryPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => navigate('/diary/form')}
+            className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
+          >
+            Форма
+          </button>
+          <button
+            type="button"
             onClick={() => navigate('/diary/stats')}
             className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
           >
@@ -97,6 +105,8 @@ export function DiaryPage() {
           </button>
         </div>
       </header>
+
+      {workouts && <FormCard workouts={workouts} onOpen={() => navigate('/diary/form')} />}
 
       <div className="px-4 pt-3">
         <div className="inline-flex overflow-hidden rounded-full border border-outline" role="tablist">

@@ -42,6 +42,8 @@ export interface StatsWorkout {
   plannedSessionId?: number | null
   /** Субъективная тяжесть 1–10. */
   rpe?: number | null
+  /** Тип тренировки — для оценки RPE по типу в форме (этап 3б). */
+  workoutType?: string | null
 }
 
 export interface SportTotals {

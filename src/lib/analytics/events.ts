@@ -249,6 +249,11 @@ export const AnalyticsEvents = {
   }),
   /** Показана шторка RPE для тренировки-старта, созданной сервером из результатов (этап 3в). */
   diaryRaceWorkoutRpePrompted: (): AnalyticsEvent => ({ name: 'diary_race_workout_rpe_prompted', params: {} }),
+  /** Открыта «Форма» (этап 3б); history_days — корзина длины истории, значения формы не передаются. */
+  diaryFormOpened: (historyDays: '<42' | '42-180' | '>180'): AnalyticsEvent => ({
+    name: 'diary_form_opened',
+    params: { history_days: historyDays },
+  }),
   /** В «Статистике» выбран период (period: week / month / year). */
   diaryStatsPeriodChanged: (period: 'week' | 'month' | 'year'): AnalyticsEvent => ({
     name: 'diary_stats_period_changed',
