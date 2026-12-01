@@ -9,7 +9,7 @@ export interface WorkoutDraft {
   format: string
   /** garmin / polar / suunto / coros / wahoo / strava / other; нет — не указан в файле. */
   sourceApp?: string | null
-  /** RUNNING / CYCLING / SKIING / ORIENTEERING / STRENGTH; нет — выбирает пользователь. */
+  /** RUNNING / CYCLING / SKIING / ORIENTEERING / STRENGTH / WALKING_HIKING / OTHER; нет — выбирает пользователь. */
   sportType?: string | null
   /** Вид спорта как в файле (`running`, `swimming`). */
   sportName?: string | null

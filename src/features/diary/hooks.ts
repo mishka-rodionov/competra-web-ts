@@ -204,3 +204,17 @@ export function useApplyPlanChange() {
     return result?.kind === 'success' ? result.data.length : 0
   }
 }
+
+/** «Часы и сервисы» (`/diary/devices`): подключения и согласие. */
+export function useDeviceConnections() {
+  const isLoggedIn = useIsLoggedIn()
+  return useQuery({
+    queryKey: ['deviceConnections'],
+    queryFn: async () => {
+      const result = await diaryRepository.getConnections()
+      if (result.kind === 'error') throw new Error(result.message)
+      return result.data
+    },
+    enabled: isLoggedIn,
+  })
+}

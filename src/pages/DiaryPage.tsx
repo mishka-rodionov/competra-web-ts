@@ -109,6 +109,13 @@ export function DiaryPage() {
           </button>
           <button
             type="button"
+            onClick={() => navigate('/diary/devices')}
+            className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
+          >
+            Часы и сервисы
+          </button>
+          <button
+            type="button"
             onClick={() => navigate('/diary/import')}
             className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
           >

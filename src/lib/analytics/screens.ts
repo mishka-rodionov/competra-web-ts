@@ -31,6 +31,7 @@ const SCREENS: Record<string, string> = {
   '/diary/plan/:id/edit': 'diary_planned_session_editor',
   '/diary/create': 'diary_workout_editor',
   '/diary/import': 'diary_import',
+  '/diary/devices': 'diary_device_connections',
   '/diary/:id': 'diary_workout_detail',
   '/diary/:id/edit': 'diary_workout_editor',
   '/diary/:id/track': 'diary_workout_track',

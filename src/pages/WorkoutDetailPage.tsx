@@ -10,6 +10,7 @@ import {
   skiStyleLabel,
   sportTypeLabel,
   workoutTypeLabel,
+  sourceDetailText,
 } from '../features/diary/labels'
 import { usePlannedSessions, useSaveWorkoutPatch, useWorkout, useWorkouts } from '../features/diary/hooks'
 import {
@@ -160,7 +161,7 @@ export function WorkoutDetailPage() {
             <DetailRow label="Тип тренировки" value={workoutTypeLabel(workout.workoutType)} />
           )}
 
-          {workout.source === 'FILE' && <DetailRow label="Источник" value="Импорт из файла" />}
+          {sourceDetailText(workout) && <DetailRow label="Источник" value={sourceDetailText(workout) ?? ''} />}
 
           {!isPlanned && raceResultLine(workout) && (
             <div className="mt-2 flex flex-col gap-1 rounded-lg border border-outline-variant bg-surface p-4">

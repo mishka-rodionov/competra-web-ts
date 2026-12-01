@@ -25,13 +25,20 @@ export interface WorkoutLap {
   isManual?: boolean
 }
 
+/** Внешний id тренировки у источника: `HEALTH_CONNECT` — id записи на телефоне, `COMPETITION` — id участника. */
+export interface WorkoutSourceLink {
+  source: string
+  externalId: string
+}
+
 /** style: "CLASSIC" | "SKATE" */
 export interface SkiDetails {
   style: string | null
 }
 
 /**
- * sportType: "RUNNING" | "CYCLING" | "SKIING" | "ORIENTEERING" | "STRENGTH". status: "COMPLETED" (веб не использует
+ * sportType: "RUNNING" | "CYCLING" | "SKIING" | "ORIENTEERING" | "STRENGTH" | "WALKING_HIKING" | "OTHER" (незнакомое
+ * значение показывается как есть — разбор терпимый). status: "COMPLETED" (веб не использует
  * IN_PROGRESS; "PLANNED" устарел — план теперь `PlannedSession`, старые PLANNED сервер перевёл в плановые).
  */
 export interface Workout {
@@ -65,8 +72,15 @@ export interface Workout {
   workoutType?: string | null
   /** Субъективная тяжесть 1–10. */
   rpe?: number | null
-  /** APP / MANUAL / FILE / COMPETITION (этап 3в); тренировку-старт (COMPETITION) создаёт сервер из результатов. */
+  /**
+   * APP / MANUAL / FILE / COMPETITION (этап 3в) / HEALTH_CONNECT (с часов через телефон, `watch-sync.md`, И1) / POLAR
+   * (облако Polar, И2); COMPETITION и POLAR ставит сервер.
+   */
   source?: string | null
+  /** Кто записал тренировку у источника: «Garmin Connect», «Polar Flow», «Samsung Health». */
+  sourceApp?: string | null
+  /** Внешние id тренировки у источников (`workout_source_links`); веб их не меняет и не шлёт. */
+  sourceLinks?: WorkoutSourceLink[]
   /** У тренировки-старта — id участника соревнования. */
   externalId?: string | null
   /** Соревнование тренировки-старта — ссылка «Результаты соревнования». */

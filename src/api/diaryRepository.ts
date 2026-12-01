@@ -2,6 +2,7 @@ import { authRequest } from './client'
 import { safeApiCall, safeApiCallUnit } from './safeApiCall'
 import type { TrainingCourse, Workout, WorkoutRequest } from '../types/workout'
 import type { WorkoutImportResponse } from '../types/workoutImport'
+import type { DeviceConnections } from '../types/deviceConnection'
 
 export const diaryRepository = {
   getWorkouts() {
@@ -26,6 +27,16 @@ export const diaryRepository = {
 
   deleteWorkout(id: number) {
     return safeApiCallUnit(() => authRequest(`/diary/workouts/${id}`, { method: 'DELETE' }))
+  },
+
+  /** «Часы и сервисы»: подключения и время согласия (без токенов). */
+  getConnections() {
+    return safeApiCall(() => authRequest<DeviceConnections>('/diary/connections'))
+  },
+
+  /** Отозвать согласие на данные с часов — сервер отключает все каналы, тренировки остаются. */
+  revokeDeviceConsent() {
+    return safeApiCallUnit(() => authRequest('/user/device-sync-consent', { method: 'DELETE' }))
   },
 
   /** Свои тренировочные дистанции азимута, включая удалённые (`isDeleted`). */

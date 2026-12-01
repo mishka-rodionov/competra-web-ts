@@ -8,6 +8,10 @@ export const SPORT_TYPE_OPTIONS: [string, string][] = [
   ['ORIENTEERING', 'Спортивное ориентирование'],
   // Без трека и дистанции.
   ['STRENGTH', 'Сила / ОФП'],
+  // С часов (Health Connect WALKING / HIKING) и из файлов; трек и дистанция есть.
+  ['WALKING_HIKING', 'Ходьба / поход'],
+  // Плавание, йога, гребля и прочее с часов: без деталей вида спорта, исходное название — в заметке.
+  ['OTHER', 'Другое'],
 ]
 
 /** У вида спорта есть дистанция (у «Сила / ОФП» — нет), как `SportType.hasDistance` на Android. */
@@ -91,6 +95,7 @@ export function formatDistanceKm(meters: number): string {
 export function sportTypeShortLabel(sportType: string): string {
   if (sportType === 'ORIENTEERING') return 'Ориентирование'
   if (sportType === 'STRENGTH') return 'Сила'
+  if (sportType === 'WALKING_HIKING') return 'Ходьба'
   return sportTypeLabel(sportType)
 }
 
@@ -104,8 +109,50 @@ export const SPORT_COLORS: Record<string, string> = {
   SKIING: '#0C8599',
   ORIENTEERING: '#2F9E44',
   STRENGTH: '#9C36B5',
+  WALKING_HIKING: '#66A80F',
+  OTHER: '#868E96',
 }
 
 export function sportColor(sportType: string): string {
   return SPORT_COLORS[sportType] ?? '#868E96'
+}
+
+/** Короткая подпись приложения-источника рядом с видом спорта: «Garmin», «Polar», «Samsung Health» (как на Android). */
+export function shortSourceApp(sourceApp: string): string {
+  if (sourceApp === 'Garmin Connect') return 'Garmin'
+  if (sourceApp === 'Polar Flow') return 'Polar'
+  return sourceApp
+}
+
+/** Тренировка пришла с часов (Health Connect или облако производителя). */
+export function isDeviceSource(source: string | null | undefined): boolean {
+  return source === 'HEALTH_CONNECT' || source === 'POLAR'
+}
+
+/** Подпись источника в списке; нет — тренировка не с часов. */
+export function deviceSourceShortLabel(workout: { source?: string | null; sourceApp?: string | null }): string | null {
+  return workout.sourceApp && isDeviceSource(workout.source) ? shortSourceApp(workout.sourceApp) : null
+}
+
+/**
+ * Строка «Источник» на странице тренировки (как `sourceDetailText` на Android): «Получено из Garmin Connect через Health
+ * Connect», «Импорт из файла», «Дополнено из Polar Flow через Health Connect»; null — не показывать.
+ */
+export function sourceDetailText(workout: {
+  source?: string | null
+  sourceApp?: string | null
+  sourceLinks?: { source: string }[]
+}): string | null {
+  const app = workout.sourceApp
+  const viaHealthConnect = (workout.sourceLinks ?? []).some((l) => l.source === 'HEALTH_CONNECT')
+  switch (workout.source) {
+    case 'HEALTH_CONNECT':
+      return `Получено из ${app ?? 'приложения часов'} через Health Connect`
+    case 'POLAR':
+      return 'Получено из Polar Flow'
+    case 'FILE':
+      return viaHealthConnect && app ? `Импорт из файла · есть в Health Connect (${app})` : 'Импорт из файла'
+    default:
+      return viaHealthConnect ? `Дополнено из ${app ?? 'приложения часов'} через Health Connect` : null
+  }
 }

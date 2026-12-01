@@ -302,6 +302,13 @@ function ProfileLinks() {
       </a>
       <button
         type="button"
+        onClick={() => navigate('/diary/devices')}
+        className="w-full rounded-md border border-outline px-4 py-2 text-sm text-fg"
+      >
+        Часы и сервисы
+      </button>
+      <button
+        type="button"
         onClick={() => navigate('/about')}
         className="w-full rounded-md border border-outline px-4 py-2 text-sm text-fg"
       >

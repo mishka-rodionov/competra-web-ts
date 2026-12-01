@@ -84,7 +84,7 @@ export interface DiaryListGroups<W extends StatsWorkout = StatsWorkout> {
 }
 
 /** Порядок видов спорта — как enum `SportType` на Android. */
-export const SPORT_ORDER = ['RUNNING', 'CYCLING', 'SKIING', 'ORIENTEERING', 'STRENGTH']
+export const SPORT_ORDER = ['RUNNING', 'CYCLING', 'SKIING', 'ORIENTEERING', 'STRENGTH', 'WALKING_HIKING', 'OTHER']
 
 export const EMPTY_TOTALS: SportTotals = {
   workoutsCount: 0,
