@@ -13,7 +13,7 @@ import { RaceRpePrompt } from '../features/diary/RaceRpePrompt'
 import { FormCard } from '../features/diary/FormCard'
 import { WorkoutCard } from '../features/diary/WorkoutCard'
 import { linkedWorkouts, plannedSessionStatus, upcomingPlannedSessions } from '../lib/diaryPlan'
-import { weekPlanLines } from '../features/diary/weekPlan'
+import { WeekPlanLines } from '../features/diary/WeekPlanLines'
 import type { PlannedSession } from '../types/plannedSession'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
@@ -263,9 +263,12 @@ function WeeksList({
         <Group
           key={week.range.start}
           title={shortRangeTitle(week.range, currentYear)}
-          subtitle={[totalsSummaryText(week.totals), ...weekPlanLines(sessions, workouts, week.range)].join(
-            '\n',
-          )}
+          subtitle={
+            <>
+              <div>{totalsSummaryText(week.totals)}</div>
+              <WeekPlanLines sessions={sessions} workouts={workouts} week={week.range} />
+            </>
+          }
         >
           {week.workouts.map((w) => (
             <WorkoutCard key={w.id} workout={w} onClick={() => onOpen(w.id)} />
@@ -283,20 +286,12 @@ function WeeksList({
   )
 }
 
-function Group({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string
-  subtitle: string | null
-  children: ReactNode
-}) {
+function Group({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <div className="sticky top-0 z-10 bg-bg py-2">
         <div className="text-sm font-medium text-fg">{title}</div>
-        {subtitle && <div className="text-sm whitespace-pre-line text-on-surface-variant">{subtitle}</div>}
+        {subtitle && <div className="text-sm text-on-surface-variant">{subtitle}</div>}
       </div>
       {children}
     </section>

@@ -208,12 +208,24 @@ export function plannedStatusText(
 
 /** «План 6 ч · сделано 4 ч 40 мин (78 %) · 4 из 5»; без длительностей — «План: выполнено 4 из 5»; без плана — null. */
 export function planProgressText(p: PlanProgress): string | null {
+  const parts = planProgressParts(p)
+  if (!parts) return null
+  return `${parts.before}${parts.percent != null ? ` (${parts.percent})` : ''}${parts.after}`
+}
+
+/** Части {@link planProgressText}: до процента, процент («78 %»), после — для строки с окрашенным процентом (этап 4д). */
+export function planProgressParts(
+  p: PlanProgress,
+): { before: string; percent: string | null; after: string } | null {
   if (p.plannedCount === 0) return null
   const skips = p.skippedByReason && Object.keys(p.skippedByReason).length ? ` (${skipsText(p.skippedByReason)})` : ''
   const done = `${p.doneCount} из ${p.plannedCount}${skips}`
-  if (p.plannedDurationSeconds <= 0) return `План: выполнено ${done}`
-  const percent = p.percent != null ? ` (${p.percent} %)` : ''
-  return `План ${formatTotalDuration(p.plannedDurationSeconds)} · сделано ${formatTotalDuration(p.doneDurationSeconds)}${percent} · ${done}`
+  if (p.plannedDurationSeconds <= 0) return { before: `План: выполнено ${done}`, percent: null, after: '' }
+  return {
+    before: `План ${formatTotalDuration(p.plannedDurationSeconds)} · сделано ${formatTotalDuration(p.doneDurationSeconds)}`,
+    percent: p.percent != null ? `${p.percent} %` : null,
+    after: ` · ${done}`,
+  }
 }
 
 /** «по 4 из 5 тренировок». */

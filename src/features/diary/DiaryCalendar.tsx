@@ -27,7 +27,10 @@ import {
 import { sportTypeShortLabel } from './labels'
 import { PlannedMark, PlannedSessionCard } from './PlanViews'
 import { SportMark, WorkoutCard } from './WorkoutCard'
-import { weekPlanLines } from './weekPlan'
+import { WeekPlanLines } from './WeekPlanLines'
+import { ComplianceStrip } from './ComplianceViews'
+import { complianceColor } from './complianceFormat'
+import { complianceOf, progressComplianceLevel, type PlanCompliance } from '../../lib/planCompliance'
 import { WeekPlanDialogs } from './WeekPlanDialogs'
 
 const MAX_MARKS = 3
@@ -93,6 +96,11 @@ export function DiaryCalendar({
     (plannedByDay.get(date) ?? [])
       .map((s) => ({ s, status: plannedSessionStatus(s, linked.get(s.id), todayDate) }))
       .filter((x) => x.status !== 'DONE')
+  // Выполнение плановых дня с долей (этап 4д) — полоска под числом дня.
+  const complianceOn = (date: LocalDate): PlanCompliance[] =>
+    (plannedByDay.get(date) ?? [])
+      .map((s) => complianceOf(s, linked.get(s.id), todayDate))
+      .filter((c): c is PlanCompliance => c != null && c.percent != null)
   const startsByDay = useMemo(() => {
     const result = new Map<LocalDate, OrienteeringCompetition[]>()
     for (const s of starts) {
@@ -158,6 +166,19 @@ export function DiaryCalendar({
         {weeks.map((week) => {
           const weekTotals = totalsOf(workoutsIn(workouts, week))
           const weekPlan = planProgress(plannedSessions, workouts, week)
+          const weekLevel = progressComplianceLevel(weekPlan)
+          const weekPercent =
+            weekPlan.percent != null ? (
+              <>
+                {' · '}
+                <span
+                  className="font-medium whitespace-nowrap"
+                  style={weekLevel ? { color: complianceColor(weekLevel) ?? undefined } : undefined}
+                >
+                  {weekPlan.percent} %
+                </span>
+              </>
+            ) : null
           return [
             ...rangeDays(week).map((date) => {
               const items = byDay.get(date) ?? []
@@ -167,6 +188,7 @@ export function DiaryCalendar({
               const isSelected = date === selectedDate
               const isToday = date === todayDate
               const hasStart = (startsByDay.get(date) ?? []).length > 0
+              const compliance = complianceOn(date)
               return (
                 <button
                   key={date}
@@ -184,6 +206,19 @@ export function DiaryCalendar({
                   <span className={`text-sm ${isToday ? 'font-bold' : ''} md:text-xs`}>
                     {Number(date.slice(8))}
                   </span>
+                  {compliance.length > 0 && (
+                    <span className="mt-0.5 flex w-[22px] flex-col gap-0.5 md:w-full md:flex-row md:items-center md:gap-1">
+                      <ComplianceStrip items={compliance} className="w-full md:w-8 md:shrink-0" />
+                      <span className="hidden truncate text-[10px] leading-none md:inline">
+                        {compliance.map((c, i) => (
+                          <span key={i} style={{ color: complianceColor(c.level) ?? undefined }}>
+                            {i > 0 ? ' · ' : ''}
+                            {c.percent} %
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                  )}
                   {hasStart && (
                     <span className="absolute top-0.5 right-1 text-xs text-error" title="Старт">
                       ⚑
@@ -249,7 +284,7 @@ export function DiaryCalendar({
                   {weekPlan.plannedCount > 0 && (
                     <span>
                       план {weekPlan.doneCount}/{weekPlan.plannedCount}
-                      {weekPlan.percent != null ? ` · ${weekPlan.percent} %` : ''}
+                      {weekPercent}
                     </span>
                   )}
                 </>
@@ -280,11 +315,9 @@ export function DiaryCalendar({
           />
         )}
         <div className="text-sm text-on-surface-variant">{totalsSummaryText(selectedWeekTotals)}</div>
-        {weekPlanLines(plannedSessions, workouts, selectedWeek).map((line) => (
-          <div key={line} className="text-sm text-on-surface-variant">
-            {line}
-          </div>
-        ))}
+        <div className="text-sm text-on-surface-variant">
+          <WeekPlanLines sessions={plannedSessions} workouts={workouts} week={selectedWeek} />
+        </div>
       </div>
 
       <h3 className="text-base font-medium text-fg">{dayTitle(selectedDate, todayDate)}</h3>

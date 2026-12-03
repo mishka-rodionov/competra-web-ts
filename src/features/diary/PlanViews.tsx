@@ -17,11 +17,13 @@ import {
 import { useRaceResults } from './hooks'
 import { today } from '../../lib/diaryStats'
 import { rpeLabel, sportColor, sportTypeLabel } from './labels'
+import { complianceOf } from '../../lib/planCompliance'
+import { complianceColor, complianceFill } from './complianceFormat'
 
-/** Серый контур пропущенной плановой (как на Android). */
-const MISSED_COLOR = '#9E9E9E'
-
-/** Метка плановой: контур цвета вида спорта, пропущенная — серым контуром. */
+/**
+ * Метка плановой: контур цвета вида спорта; пропущенная без причины — красным контуром, с причиной — серым (этап 4д,
+ * как на Android). Старт RACE не окрашивается: пропущенный — серым, как раньше.
+ */
 export function PlannedMark({
   session,
   status,
@@ -31,7 +33,12 @@ export function PlannedMark({
   status: PlannedSessionStatus
   size?: number
 }) {
-  const color = status === 'MISSED' || status === 'SKIPPED' ? MISSED_COLOR : sportColor(session.sportType)
+  const color =
+    status === 'SKIPPED' || (status === 'MISSED' && session.workoutType === 'RACE')
+      ? complianceColor('SKIPPED')
+      : status === 'MISSED'
+        ? complianceColor('MISSED')
+        : sportColor(session.sportType)
   return (
     <span
       className="inline-block shrink-0 rounded-full"
@@ -42,7 +49,8 @@ export function PlannedMark({
 
 /**
  * Карточка плановой: тип и задание, цели, статус; выполненная — с фактом рядом с планом. «Записать» —
- * ручной ввод тренировки по плану (в вебе нет записи трека, поэтому «Начать» только на телефоне).
+ * ручной ввод тренировки по плану (в вебе нет записи трека, поэтому «Начать» только на телефоне). Выполненная с долей
+ * (этап 4д) — полоса слева цветом шкалы и «98 %» в строке статуса.
  */
 export function PlannedSessionCard({
   session,
@@ -76,13 +84,26 @@ export function PlannedSessionCard({
           : null
   const statusColor =
     status === 'DONE' ? 'text-primary' : status === 'MISSED' ? 'text-error' : 'text-on-surface-variant'
+  const compliance = complianceOf(session, linked, today())
+  const stripe = complianceFill(compliance)
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-dashed border-outline bg-surface p-4">
+    <div
+      className="flex items-center gap-3 rounded-lg border border-dashed border-outline bg-surface p-4"
+      style={stripe ? { borderLeft: `4px solid ${stripe}` } : undefined}
+    >
       <PlannedMark session={session} status={status} size={12} />
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col gap-1 text-left">
         <span className="text-base font-medium text-fg">{plannedTitle(session)}</span>
         <span className={`text-sm ${statusColor}`}>
           {sportTypeLabel(session.sportType)} · {plannedStatusText(session, status, today())}
+          {stripe && compliance?.percent != null && (
+            <>
+              {' · '}
+              <span className="font-medium" style={{ color: stripe }}>
+                {compliance.percent} %
+              </span>
+            </>
+          )}
         </span>
         {line && <span className="text-sm text-on-surface-variant">{line}</span>}
         {result && <span className="text-sm text-on-surface-variant">{result}</span>}

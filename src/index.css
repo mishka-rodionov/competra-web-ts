@@ -56,6 +56,13 @@
   --les-error: #b3261e;
   --les-on-error: #ffffff;
   --les-warning: #8a6100;
+  /* Шкала выполнения плана в дневнике (этап 4д, ComplianceViews.tsx) — те же HEX, что PlanComplianceColors в
+     competra-android. Текст цветом шкалы ≥ 4,5:1 на surface, bg и surface-variant; полоски ≥ 3:1 и на primary-container. */
+  --les-compliance-green: #256b2b;
+  --les-compliance-yellow: #7a5800;
+  --les-compliance-orange: #b23c0a;
+  --les-compliance-missed: #b71c1c;
+  --les-compliance-skipped: #7e877c;
 
   color-scheme: light dark;
 }
@@ -81,6 +88,11 @@
     --les-error: #f2b8b5;
     --les-on-error: #601410;
     --les-warning: #e6c25a;
+    --les-compliance-green: #81c784;
+    --les-compliance-yellow: #e6c25a;
+    --les-compliance-orange: #ff9e6b;
+    --les-compliance-missed: #ff8a80;
+    --les-compliance-skipped: #899389;
   }
 }
 
