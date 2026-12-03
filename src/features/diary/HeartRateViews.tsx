@@ -113,8 +113,11 @@ function formatZoneDuration(seconds: number): string {
   return minutes > 0 ? `${minutes} мин` : `${seconds} с`
 }
 
-/** Время в зонах: горизонтальные полосы с минутами и процентами; secondsByZone[0] — ниже зон. */
-export function TimeInZones({ secondsByZone, zones }: { secondsByZone: number[]; zones: HeartRateZones }) {
+/**
+ * Время в зонах: горизонтальные полосы с минутами и процентами; secondsByZone[0] — ниже зон. Без зон профиля
+ * (`zones = null`, ручные зоны этапа 4е) — без диапазонов пульса.
+ */
+export function TimeInZones({ secondsByZone, zones }: { secondsByZone: number[]; zones: HeartRateZones | null }) {
   const total = Math.max(1, secondsByZone.reduce((a, b) => a + b, 0))
   const order = [5, 4, 3, 2, 1, 0].filter((zone) => zone !== 0 || secondsByZone[0] > 0)
   return (
@@ -126,7 +129,8 @@ export function TimeInZones({ secondsByZone, zones }: { secondsByZone: number[];
           <div key={zone} className="flex flex-col gap-1">
             <div className="flex justify-between text-sm text-fg">
               <span>
-                {HEART_RATE_ZONE_LABELS[zone]} · {zoneRange(zones, zone)}
+                {HEART_RATE_ZONE_LABELS[zone]}
+                {zones ? ` · ${zoneRange(zones, zone)}` : ''}
               </span>
               <span>
                 {formatZoneDuration(seconds)} · {percent} %

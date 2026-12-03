@@ -101,6 +101,8 @@ export function workoutToRequest(w: Workout, patch: Partial<WorkoutRequest> = {}
     plannedSessionId: w.plannedSessionId ?? null,
     workoutType: w.workoutType ?? null,
     rpe: w.rpe ?? null,
+    // Ручные зоны (этап 4е) сервер заменяет при каждом сохранении — шлём сохранённые.
+    manualZoneSeconds: w.manualZoneSeconds ?? null,
     // Источник не меняем: COMPETITION сервер держит сам, остальное — как было.
     source: null,
     runDetails: w.runDetails,

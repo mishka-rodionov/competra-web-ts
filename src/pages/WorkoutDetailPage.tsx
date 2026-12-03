@@ -24,6 +24,7 @@ import { LinkToPlanDialog, RpePicker } from '../features/diary/PlanViews'
 import { linkCandidates } from '../lib/diaryPlan'
 import { sessionRpe, workoutTrimp } from '../lib/trainingLoad'
 import { HeartRateChart, TimeInZones } from '../features/diary/HeartRateViews'
+import { manualZonesOf } from '../lib/diaryZones'
 import { AzimuthAnalysis } from '../features/diary/AzimuthAnalysis'
 import { LapsTable } from '../features/diary/LapsTable'
 import { useUserProfile } from '../features/profile/hooks'
@@ -57,6 +58,9 @@ export function WorkoutDetailPage() {
     const zones = heartRateZones(profile?.maxHeartRate, profile?.restingHeartRate, profile?.birthDate)
     return { samples, zones, timeInZones: zones ? timeInZonesSec(samples, zones) : [] }
   }, [workout, profile])
+
+  // Время по зонам вручную (этап 4е) — показывается только у тренировки без пульса.
+  const manualZones = manualZonesOf(workout?.manualZoneSeconds)
 
   const plan =
     workout?.plannedSessionId != null
@@ -262,6 +266,14 @@ export function WorkoutDetailPage() {
               <Link to="/profile/edit" className="text-sm text-primary">
                 Настроить зоны
               </Link>
+            </div>
+          )}
+
+          {!isPlanned && !heartRate && manualZones && (
+            <div className="mt-2 flex flex-col gap-3 rounded-lg border border-outline-variant bg-surface p-4">
+              <h2 className="text-base font-medium text-fg">Время по зонам</h2>
+              <p className="text-sm text-on-surface-variant">Введено вручную</p>
+              <TimeInZones secondsByZone={[0, ...manualZones]} zones={null} />
             </div>
           )}
 

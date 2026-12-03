@@ -89,6 +89,11 @@ export interface Workout {
   isDeleted?: boolean
   /** Круги по порядку (этап 4а). */
   laps?: WorkoutLap[]
+  /**
+   * Время по зонам, введённое вручную (этап 4е): пять секунд Z1..Z5; `null` — не введены. Учитывается только без пульса
+   * (`heartRateEncoded`).
+   */
+  manualZoneSeconds?: number[] | null
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null
@@ -142,6 +147,11 @@ export interface WorkoutRequest {
   source?: string | null
   /** Круги — заменяют сохранённые целиком; поля нет — сервер круги не трогает (редактор их не шлёт). */
   laps?: WorkoutLap[]
+  /**
+   * Время по зонам вручную (этап 4е), пять секунд Z1..Z5. Сервер заменяет поле при каждом сохранении: `null` / нет
+   * поля — сотрёт, поэтому правка тренировки шлёт сохранённое значение.
+   */
+  manualZoneSeconds?: number[] | null
   runDetails: RunDetails | null
   bikeDetails: BikeDetails | null
   skiDetails: SkiDetails | null

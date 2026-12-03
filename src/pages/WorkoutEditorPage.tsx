@@ -18,6 +18,9 @@ import {
 } from '../features/diary/labels'
 import { plannedTitle } from '../features/diary/diaryFormat'
 import { PlanPromptDialog, RpePicker } from '../features/diary/PlanViews'
+import { ManualZonesInput } from '../features/diary/ZonesViews'
+import { EMPTY_MANUAL_ZONE_INPUTS, manualZoneInputsOf, manualZoneSecondsOf } from '../features/diary/zonesFormat'
+import { validateManualZones } from '../lib/diaryZones'
 import { planPromptCandidates } from '../lib/diaryPlan'
 import { localDateOf } from '../lib/diaryStats'
 import type { PlannedSession } from '../types/plannedSession'
@@ -51,6 +54,8 @@ interface FormState {
   rpe: number | null
   /** Плановая, по которой записана тренировка (серверный id). */
   plannedSessionId: number | null
+  /** Минуты Z1..Z5, введённые вручную (этап 4е); поле — только у тренировки без пульса. */
+  manualZoneInputs: string[]
 }
 
 const INITIAL_FORM: FormState = {
@@ -74,6 +79,7 @@ const INITIAL_FORM: FormState = {
   workoutType: '',
   rpe: null,
   plannedSessionId: null,
+  manualZoneInputs: EMPTY_MANUAL_ZONE_INPUTS,
 }
 
 function formFromWorkout(w: Workout): FormState {
@@ -100,6 +106,7 @@ function formFromWorkout(w: Workout): FormState {
     workoutType: w.workoutType ?? '',
     rpe: w.rpe ?? null,
     plannedSessionId: w.plannedSessionId ?? null,
+    manualZoneInputs: manualZoneInputsOf(w.manualZoneSeconds),
   }
 }
 
@@ -143,6 +150,7 @@ export function WorkoutEditorPage() {
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [zonesError, setZonesError] = useState<string | null>(null)
 
   // Инициализация формы данными тренировки во время рендера (не в эффекте) — тот же паттерн,
   // что и в RatingFormPage: React-рекомендуемый способ синхронизировать состояние с пропом.
@@ -197,6 +205,14 @@ export function WorkoutEditorPage() {
         : new Date(`${form.dateStr}T12:00`).getTime()
     // Статуса «Запланирована» больше нет: план — отдельная плановая тренировка.
     const withDistance = hasDistance(form.sportType)
+    // Ручные зоны — только без пульса; с пульсом сохранённые не трогаем (пульс главнее, этап 4е).
+    const hasHeartRate = form.heartRateEncoded != null
+    const manualZoneSeconds = hasHeartRate ? (existingWorkout?.manualZoneSeconds ?? null) : manualZoneSecondsOf(form.manualZoneInputs)
+    if (!hasHeartRate && manualZoneSeconds) {
+      const zonesProblem = validateManualZones(manualZoneSeconds, totalDurationSeconds())
+      setZonesError(zonesProblem)
+      if (zonesProblem) return
+    }
     setError(null)
     setSaving(true)
 
@@ -212,6 +228,7 @@ export function WorkoutEditorPage() {
       plannedSessionId: form.plannedSessionId,
       workoutType: form.workoutType || null,
       rpe: form.rpe,
+      manualZoneSeconds,
       // Новая из веба — «вручную»; у существующей источник не меняем (тренировку-старт держит сервер).
       source: workoutId == null ? 'MANUAL' : null,
       notes: form.notes.trim() || null,
@@ -405,6 +422,19 @@ export function WorkoutEditorPage() {
             <h2 className="text-base font-medium text-fg">Как тяжело было? (RPE)</h2>
             <RpePicker value={form.rpe} onChange={(rpe) => patch({ rpe })} />
           </div>
+
+          {form.heartRateEncoded == null && (
+            <ManualZonesInput
+              inputs={form.manualZoneInputs}
+              onChange={(manualZoneInputs) => {
+                patch({ manualZoneInputs })
+                setZonesError(null)
+              }}
+              durationSeconds={totalDurationSeconds()}
+              workoutType={form.workoutType || null}
+              error={zonesError}
+            />
+          )}
 
           <div className="flex flex-col gap-2">
             <h2 className="text-base font-medium text-fg">Трек</h2>

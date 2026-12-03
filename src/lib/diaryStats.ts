@@ -7,7 +7,8 @@
  * браузера. День тренировки — локальная дата `startedAt` (у запланированной — `scheduledDate`) в поясе
  * браузера или в явно переданном `timeZone`.
  */
-import { HeartRateCodec, timeInZonesSec, ZONE_COUNT, type HeartRateZones } from './heartRate.ts'
+import { zoneTimeTotals } from './diaryZones.ts'
+import { HeartRateCodec, type HeartRateZones } from './heartRate.ts'
 
 /** Дата `YYYY-MM-DD`. */
 export type LocalDate = string
@@ -44,6 +45,8 @@ export interface StatsWorkout {
   rpe?: number | null
   /** Тип тренировки — для оценки RPE по типу в форме (этап 3б). */
   workoutType?: string | null
+  /** Время по зонам вручную, пять секунд Z1..Z5 (этап 4е); учитывается только без пульса. */
+  manualZoneSeconds?: number[] | null
 }
 
 export interface SportTotals {
@@ -56,9 +59,14 @@ export interface SportTotals {
 export interface DiaryPeriodSummary extends SportTotals {
   /** Итоги по видам спорта в порядке SPORT_ORDER; виды без тренировок не входят. */
   bySport: Record<string, SportTotals>
-  /** Время в зонах, с (индекс 0 — ниже зон); `null` — зон нет в профиле. */
+  /**
+   * Время в зонах, с (индекс 0 — ниже зон): по пульсу + вручную (этап 4е); `null` — зон нет в профиле и ручных зон
+   * в периоде нет.
+   */
   timeInZonesSec: number[] | null
   workoutsWithHeartRate: number
+  /** Тренировок с ручными зонами (без пульса), этап 4е. */
+  workoutsWithManualZones: number
 }
 
 export interface VolumeBucket {
@@ -266,28 +274,21 @@ export function totalsBySport(workouts: StatsWorkout[]): Record<string, SportTot
 
 /**
  * Итог по тренировкам (обычно уже отобранным по периоду). Время в зонах — по текущим зонам профиля
- * из пульса каждой тренировки; тренировки без пульса в объём входят, в зоны — нет.
+ * из пульса каждой тренировки, у тренировок без пульса — введённое вручную (этап 4е, `zoneTimeTotals`).
  */
 export function summarize(workouts: StatsWorkout[], zones: HeartRateZones | null): DiaryPeriodSummary {
   const counted = workouts.filter(isCountedInStats)
   const totals = totalsOf(counted)
-  const samplesByWorkout = counted
-    .map((w) => HeartRateCodec.decode(w.startedAt as number, w.heartRateEncoded))
-    .filter((samples) => samples.length > 0)
-  let timeInZones: number[] | null = null
-  if (zones) {
-    timeInZones = new Array<number>(ZONE_COUNT + 1).fill(0)
-    for (const samples of samplesByWorkout) {
-      timeInZonesSec(samples, zones).forEach((sec, i) => {
-        ;(timeInZones as number[])[i] += sec
-      })
-    }
-  }
+  const withHeartRate = counted.filter(
+    (w) => HeartRateCodec.decode(w.startedAt as number, w.heartRateEncoded).length > 0,
+  ).length
+  const zoneTime = zoneTimeTotals(counted, zones)
   return {
     ...totals,
     bySport: totalsBySport(counted),
-    timeInZonesSec: timeInZones,
-    workoutsWithHeartRate: samplesByWorkout.length,
+    timeInZonesSec: zones != null || zoneTime.manual > 0 ? zoneTime.secondsByZone : null,
+    workoutsWithHeartRate: withHeartRate,
+    workoutsWithManualZones: zoneTime.manual,
   }
 }
 

@@ -14,6 +14,10 @@ import { planTemplateRepository } from '../api/planTemplateRepository'
 import { templateVolumeSeconds } from '../lib/weekPlanning'
 import { sportColor, sportTypeLabel } from '../features/diary/labels'
 import { PHASE_COLORS, PHASE_LABELS, blockSummaryText } from '../features/diary/seasonFormat'
+import { ZoneTargetBars } from '../features/diary/ZonesViews'
+import { useUserProfile } from '../features/profile/hooks'
+import { blockZoneComparison, weekZoneComparison } from '../lib/diaryZones'
+import { heartRateZones } from '../lib/heartRate'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
 import { linkedWorkouts } from '../lib/diaryPlan'
@@ -47,6 +51,7 @@ export function DiarySeasonPage() {
   const { data: workouts } = useWorkouts()
   const { data: plan } = usePlannedSessions()
   const { data: templates } = usePlanTemplates()
+  const { data: profile } = useUserProfile()
   const todayDate = today()
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [draft, setDraft] = useState<SeasonDraft | null>(null)
@@ -82,6 +87,23 @@ export function DiarySeasonPage() {
     const linked = new Set(linkedWorkouts(workouts).keys())
     return seasonWeeks(season, facts, plan ?? [], seasonBlocks, ctlByDay, linked)
   }, [season, workouts, plan, seasonBlocks, todayDate])
+
+  // Интенсивность против цели блока (этап 4е): по пульсу и ручным зонам.
+  const zones = useMemo(
+    () => heartRateZones(profile?.maxHeartRate, profile?.restingHeartRate, profile?.birthDate),
+    [profile?.maxHeartRate, profile?.restingHeartRate, profile?.birthDate],
+  )
+  const blockZones = useMemo(
+    () => new Map(seasonBlocks.map((b) => [b.id, blockZoneComparison(b, workouts ?? [], zones, todayDate)])),
+    [seasonBlocks, workouts, zones, todayDate],
+  )
+  const selectedWeekZones = useMemo(
+    () =>
+      selectedWeek && selectedWeek.monday <= todayDate
+        ? weekZoneComparison({ start: selectedWeek.monday, end: addDays(selectedWeek.monday, 6) }, seasonBlocks, workouts ?? [], zones)
+        : null,
+    [selectedWeek, seasonBlocks, workouts, zones, todayDate],
+  )
 
   useEffect(() => {
     const index = weeks.findIndex((w) => w.monday === mondayOf(todayDate))
@@ -280,6 +302,12 @@ export function DiarySeasonPage() {
               </button>
             </p>
           )}
+          {selectedWeekZones && (
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium">Интенсивность против цели блока</span>
+              <ZoneTargetBars comparison={selectedWeekZones} />
+            </div>
+          )}
 
           <div className="flex items-center justify-between">
             <h2 className="text-base font-medium">Блоки</h2>
@@ -296,25 +324,30 @@ export function DiarySeasonPage() {
             </button>
           </div>
           {seasonBlocks.length === 0 && <p className="text-sm text-on-surface-variant">Блоков пока нет</p>}
-          {seasonBlocks.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              onClick={() => setEditing({ block: b, start: b.startDate })}
-              className="flex items-stretch gap-3 rounded-lg border border-outline-variant bg-surface p-3 text-left"
-            >
-              <span className="w-1.5 rounded" style={{ background: PHASE_COLORS[b.phase] ?? '#868E96' }} />
-              <span className="flex flex-col gap-0.5">
-                <span className="font-medium">{b.title ?? PHASE_LABELS[b.phase] ?? 'Другое'}</span>
-                <span className="text-sm text-on-surface-variant">
-                  {b.startDate} — {b.endDate}
-                  {b.targetWeeklyDurationSeconds != null && ` · цель ${formatTotalDuration(b.targetWeeklyDurationSeconds)} в неделю`}
-                </span>
-                <span className="text-sm">{blockSummaryText(b.phase, blockProgress(b, weeks, todayDate))}</span>
-                {overlapping.has(b.id) && <span className="text-sm text-error">Пересекается с другим блоком</span>}
-              </span>
-            </button>
-          ))}
+          {seasonBlocks.map((b) => {
+            const zoneComparison = blockZones.get(b.id)
+            return (
+              <div key={b.id} className="flex flex-col gap-2 rounded-lg border border-outline-variant bg-surface p-3">
+                <button
+                  type="button"
+                  onClick={() => setEditing({ block: b, start: b.startDate })}
+                  className="flex items-stretch gap-3 text-left"
+                >
+                  <span className="w-1.5 rounded" style={{ background: PHASE_COLORS[b.phase] ?? '#868E96' }} />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">{b.title ?? PHASE_LABELS[b.phase] ?? 'Другое'}</span>
+                    <span className="text-sm text-on-surface-variant">
+                      {b.startDate} — {b.endDate}
+                      {b.targetWeeklyDurationSeconds != null && ` · цель ${formatTotalDuration(b.targetWeeklyDurationSeconds)} в неделю`}
+                    </span>
+                    <span className="text-sm">{blockSummaryText(b.phase, blockProgress(b, weeks, todayDate))}</span>
+                    {overlapping.has(b.id) && <span className="text-sm text-error">Пересекается с другим блоком</span>}
+                  </span>
+                </button>
+                {zoneComparison && <ZoneTargetBars comparison={zoneComparison} />}
+              </div>
+            )
+          })}
 
           <h2 className="text-base font-medium">Шаблоны</h2>
           {(templates ?? []).length === 0 && (

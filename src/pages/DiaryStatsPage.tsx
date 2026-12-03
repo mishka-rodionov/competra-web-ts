@@ -37,6 +37,7 @@ import {
   type DiaryPeriodType,
   type SportTotals,
 } from '../lib/diaryStats'
+import { zoneCoverageText } from '../lib/diaryZones'
 import { heartRateZones } from '../lib/heartRate'
 
 Chart.register(BarElement)
@@ -319,23 +320,41 @@ export function DiaryStatsPage() {
             )}
 
             <Section title="Время в зонах">
-              {!zones || !summary.timeInZonesSec ? (
-                <p className="text-sm text-on-surface-variant">
-                  Задайте ЧСС макс в профиле, чтобы видеть время в пульсовых зонах.{' '}
-                  <Link to="/profile/edit" className="text-primary">
-                    Настроить зоны
-                  </Link>
-                </p>
-              ) : summary.workoutsWithHeartRate === 0 ? (
-                <p className="text-sm text-on-surface-variant">В этом периоде нет тренировок с пульсом</p>
-              ) : (
-                <>
-                  <TimeInZones secondsByZone={summary.timeInZonesSec} zones={zones} />
-                  <p className="mt-2 text-sm text-on-surface-variant">
-                    по {summary.workoutsWithHeartRate} из {summary.workoutsCount} тренировок с пульсом
-                  </p>
-                </>
-              )}
+              {(() => {
+                // Покрытие с ручными зонами (этап 4е): «по 7 из 9 тренировок: 5 по пульсу, 2 вручную».
+                const manualCount = summary.workoutsWithManualZones
+                const heartRateCount = zones ? summary.workoutsWithHeartRate : 0
+                if (!summary.timeInZonesSec) {
+                  return (
+                    <p className="text-sm text-on-surface-variant">
+                      Задайте ЧСС макс в профиле, чтобы видеть время в пульсовых зонах.{' '}
+                      <Link to="/profile/edit" className="text-primary">
+                        Настроить зоны
+                      </Link>
+                    </p>
+                  )
+                }
+                if (heartRateCount + manualCount === 0) {
+                  return (
+                    <p className="text-sm text-on-surface-variant">
+                      В этом периоде нет тренировок с пульсом или временем по зонам
+                    </p>
+                  )
+                }
+                return (
+                  <>
+                    <TimeInZones secondsByZone={summary.timeInZonesSec} zones={zones} />
+                    <p className="mt-2 text-sm text-on-surface-variant">
+                      {zoneCoverageText(summary.workoutsCount, heartRateCount, manualCount)}
+                    </p>
+                    {!zones && (
+                      <Link to="/profile/edit" className="text-sm text-primary">
+                        Настроить зоны пульса
+                      </Link>
+                    )}
+                  </>
+                )
+              })()}
             </Section>
 
             {computed.cumulative && computed.previousCumulative && (

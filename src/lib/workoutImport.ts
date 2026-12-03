@@ -132,6 +132,7 @@ export interface ReplaceTarget extends DuplicateCandidate {
   workoutType?: string | null
   rpe?: number | null
   laps?: WorkoutLap[]
+  manualZoneSeconds?: number[] | null
   runDetails: { cadenceSpm: number | null } | null
   bikeDetails: { cadenceRpm: number | null; powerWatts: number | null } | null
   skiDetails: { style: string | null } | null
@@ -191,6 +192,8 @@ export function replaceRequest(
     plannedSessionId: existing.plannedSessionId ?? plannedSessionId,
     workoutType: existing.workoutType ?? workoutTypeFromPlan,
     rpe: existing.rpe ?? rpe,
+    // Ручные зоны остаются: с пульсом из файла они не учитываются, но не теряются (этап 4е).
+    manualZoneSeconds: existing.manualZoneSeconds ?? null,
     source: isRace ? null : 'FILE',
     laps:
       draft.laps.length > 0

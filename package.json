@@ -13,6 +13,7 @@
     "check:diary-form": "node scripts/check-diary-form.ts",
     "check:diary-import": "node scripts/check-diary-import.ts",
     "check:diary-compliance": "node scripts/check-diary-compliance.ts",
+    "check:diary-zones": "node scripts/check-diary-zones.ts",
     "format": "prettier --write .",
     "preview": "vite preview"
   },

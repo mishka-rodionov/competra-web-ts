@@ -32,6 +32,11 @@ import { ComplianceStrip } from './ComplianceViews'
 import { complianceColor } from './complianceFormat'
 import { complianceOf, progressComplianceLevel, type PlanCompliance } from '../../lib/planCompliance'
 import { WeekPlanDialogs } from './WeekPlanDialogs'
+import { useTrainingBlocks } from './hooks'
+import { ZoneTargetBars } from './ZonesViews'
+import { useUserProfile } from '../profile/hooks'
+import { weekZoneComparison } from '../../lib/diaryZones'
+import { heartRateZones } from '../../lib/heartRate'
 
 const MAX_MARKS = 3
 
@@ -89,6 +94,12 @@ export function DiaryCalendar({
 }: Props) {
   const [weekMenu, setWeekMenu] = useState<string | null>(null)
   const byDay = useMemo(() => workoutsByDay(workouts), [workouts])
+  const { data: blocks } = useTrainingBlocks()
+  const { data: profile } = useUserProfile()
+  const zones = useMemo(
+    () => heartRateZones(profile?.maxHeartRate, profile?.restingHeartRate, profile?.birthDate),
+    [profile?.maxHeartRate, profile?.restingHeartRate, profile?.birthDate],
+  )
   const plannedByDay = useMemo(() => plannedSessionsByDay(plannedSessions), [plannedSessions])
   const linked = useMemo(() => linkedWorkouts(workouts), [workouts])
   // Выполненная плановая видна закрашенной меткой своей тренировки — контур не дублируем.
@@ -119,6 +130,9 @@ export function DiaryCalendar({
   const currentYear = Number(todayDate.slice(0, 4))
   const selectedWeek = weekOf(selectedDate)
   const selectedWeekTotals = totalsOf(workoutsIn(workouts, selectedWeek))
+  // Интенсивность недели против цели блока (этап 4е) — у начавшихся недель внутри блока с целью.
+  const selectedWeekZones =
+    selectedWeek.start <= todayDate ? weekZoneComparison(selectedWeek, blocks ?? [], workouts, zones) : null
   const dayWorkouts = byDay.get(selectedDate) ?? []
   const dayStarts = startsByDay.get(selectedDate) ?? []
   const dayPlanned = plannedByDay.get(selectedDate) ?? []
@@ -318,6 +332,12 @@ export function DiaryCalendar({
         <div className="text-sm text-on-surface-variant">
           <WeekPlanLines sessions={plannedSessions} workouts={workouts} week={selectedWeek} />
         </div>
+        {selectedWeekZones && (
+          <div className="mt-2 flex flex-col gap-1">
+            <div className="text-sm font-medium text-fg">Интенсивность против цели блока</div>
+            <ZoneTargetBars comparison={selectedWeekZones} />
+          </div>
+        )}
       </div>
 
       <h3 className="text-base font-medium text-fg">{dayTitle(selectedDate, todayDate)}</h3>
