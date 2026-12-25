@@ -57,6 +57,11 @@ export interface OrienteeringResult {
   scorePenalty: number
   isEditable: boolean
   isEdited: boolean
+  /** Заход (лабиринт); null — соревнование без заходов. Нет у старых ответов сервера. */
+  runId?: string | null
+  /** Каким чипом бежали (переиспользование чипов: у участника нет «своего» чипа). */
+  chipNumber?: number | null
+  chipClearTime?: number | null
 }
 
 /** Запрос на сохранение/обновление результата — форма 1:1 с бэкендовым OrienteeringResultRequest. */
@@ -74,4 +79,6 @@ export interface SaveResultRequest {
   splits: SplitTime[] | null
   isEditable: boolean
   isEdited: boolean
+  /** Заход результата; у соревнования с заходами обязателен, иначе null. */
+  runId?: string | null
 }

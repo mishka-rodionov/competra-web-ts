@@ -42,6 +42,16 @@ export function ParticipantsManageTab({ competition }: { competition: Orienteeri
   const isDeletionLocked = isParticipantDeletionLocked(competitionStatus)
   const { data: results } = useResults(competitionId, competitionStatus)
   const resultByParticipant = new Map((results ?? []).map((r) => [r.participantId, r]))
+  // Лабиринт: у участника по результату на заход — общая отметка «Не стартовал» неприменима (ставится
+  // по заходам в приложении при завершении соревнования).
+  const hasRuns = competition.discipline === 'LABYRINTH' || (results ?? []).some((r) => r.runId != null)
+  // Переиспользование чипов: у участника нет «своего» чипа — показываем последний, которым он бежал.
+  const lastChipByParticipant = new Map<string, number>()
+  if (competition.chipReuse) {
+    for (const r of [...(results ?? [])].sort((a, b) => (a.finishTime ?? 0) - (b.finishTime ?? 0))) {
+      if (r.chipNumber != null && r.chipNumber > 0) lastChipByParticipant.set(r.participantId, r.chipNumber)
+    }
+  }
 
   const isLoading = groupsLoading || participantsLoading
   const hasAllTab = (groups?.length ?? 0) > 1
@@ -140,6 +150,9 @@ export function ParticipantsManageTab({ competition }: { competition: Orienteeri
                     </button>
                   )}
                   {isDns && <span className="text-sm text-error">Не стартовал</span>}
+                  {lastChipByParticipant.has(p.id) && (
+                    <span className="text-sm text-on-surface-variant">Последний чип: №{lastChipByParticipant.get(p.id)}</span>
+                  )}
                 </div>
                 <div className="flex shrink-0 gap-3">
                   <button type="button" onClick={() => setEditingParticipant(p)} className="text-sm text-fg">
@@ -151,7 +164,7 @@ export function ParticipantsManageTab({ competition }: { competition: Orienteeri
                     </button>
                   ) : (
                     // Участник со стартом/финишем уже стартовал — для него отметка недоступна
-                    (isDns || canBeMarkedDns(resultStatus)) && (
+                    !hasRuns && (isDns || canBeMarkedDns(resultStatus)) && (
                       <button
                         type="button"
                         disabled={dnsSavingId === p.id}

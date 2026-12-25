@@ -14,6 +14,7 @@
     "check:diary-import": "node scripts/check-diary-import.ts",
     "check:diary-compliance": "node scripts/check-diary-compliance.ts",
     "check:diary-zones": "node scripts/check-diary-zones.ts",
+    "check:run-totals": "node scripts/check-run-totals.ts",
     "format": "prettier --write .",
     "preview": "vite preview"
   },

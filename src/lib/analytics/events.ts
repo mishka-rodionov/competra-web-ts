@@ -102,6 +102,13 @@ export const AnalyticsEvents = {
     isFinishRegistration: boolean,
     /** Есть дистанция с форматом, отличным от формата соревнования. */
     mixedFormat: boolean,
+    /** classic / labyrinth. */
+    discipline = 'classic',
+    /** Число заходов; 0 — без заходов. */
+    runsCount = 0,
+    chipReuse = false,
+    /** disqualify / penalty. */
+    mispunchPolicy = 'disqualify',
   ): AnalyticsEvent => ({
     name: 'create_competition_finished',
     params: {
@@ -111,6 +118,10 @@ export const AnalyticsEvents = {
       team_scoring: teamScoring,
       is_finish_registration: isFinishRegistration,
       mixed_format: mixedFormat,
+      discipline,
+      runs_count: runsCount,
+      chip_reuse: chipReuse,
+      mispunch_policy: mispunchPolicy,
     },
   }),
   /** Открыт командный зачёт в результатах. */

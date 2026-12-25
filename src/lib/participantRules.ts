@@ -47,5 +47,6 @@ export function buildDnsResultRequest(
     splits: existing?.splits ?? null,
     isEditable: existing?.isEditable ?? true,
     isEdited: true,
+    runId: existing?.runId ?? null,
   }
 }

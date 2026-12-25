@@ -1,4 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { runRepository } from '../api/runRepository'
+import { labyrinthRequestFields } from '../features/management/labyrinthRequest'
+import { defaultLabyrinthRuns } from '../lib/runTotals'
+import { DISCIPLINE_LABYRINTH, LABYRINTH_DEFAULT_RUNS } from '../types/runs'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { clubRepository } from '../api/clubRepository'
@@ -32,7 +36,7 @@ import {
   INHERIT_FORMAT,
   isMixedFormat,
 } from '../lib/courseFormat'
-import { matchDistanceKey, parseGroupTitle } from '../lib/standardGroups'
+import { LABYRINTH_GROUP_TITLES, matchDistanceKey, parseGroupTitle, STANDARD_GROUP_TITLES } from '../lib/standardGroups'
 import { teamScoringAnalyticsValue, teamScoringRequest } from '../lib/teamScoring'
 import type { CreateCompetitionFormState, PendingDistance, PendingGroup, XmlCoursePreview } from '../features/management/types'
 import { useUserProfile } from '../features/profile/hooks'
@@ -59,6 +63,10 @@ const INITIAL_FORM: CreateCompetitionFormState = {
   byChoiceMode: 'SCORE',
   teamScoring: null,
   isFinishRegistration: false,
+  discipline: 'CLASSIC',
+  chipReuse: false,
+  mispunchPolicy: 'DISQUALIFY',
+  mispunchPenaltySeconds: '',
   punchingSystem: 'SPORTIDUINO',
   startTimeMode: 'USER_SET',
   startInterval: 60,
@@ -358,6 +366,7 @@ export function CreateCompetitionPage() {
       byChoiceMode: form.byChoiceMode,
       teamScoring: teamScoringRequest(form.teamScoring, hasScoreCourses),
       isFinishRegistration: !isPastEvent && form.isFinishRegistration,
+      ...labyrinthRequestFields(form),
     })
     if (createResult.kind === 'error') return fail(createResult.message)
 
@@ -416,6 +425,8 @@ export function CreateCompetitionPage() {
     const distanceIdByKey = new Map(savedDistanceIds)
     imported?.distances.forEach((d, i) => distanceIdByKey.set(xmlCourseKey(i), d.id))
 
+    const isLabyrinth = form.discipline === DISCIPLINE_LABYRINTH
+    let savedGroupIds: number[] = []
     // Группы сохраняются одним запросом последними: при ошибке их можно отправить снова целиком.
     if (groups.length > 0) {
       const groupRequests: CreateGroupRequest[] = groups.map((g) => ({
@@ -425,7 +436,8 @@ export function CreateCompetitionPage() {
         gender: g.gender,
         minAge: g.minAge,
         maxAge: g.maxAge,
-        distanceId: distanceIdByKey.get(g.distanceKey) ?? null,
+        // Лабиринт: дистанции групп — по заходам (сетка), у группы её нет.
+        distanceId: isLabyrinth ? null : (distanceIdByKey.get(g.distanceKey) ?? null),
         maxParticipants: g.maxParticipants,
         timeLimitMinutes: g.timeLimitMinutes,
         scorePenaltyPerMinute: g.scorePenaltyPerMinute,
@@ -434,6 +446,22 @@ export function CreateCompetitionPage() {
       }))
       const gr = await groupRepository.saveGroups(groupRequests)
       if (gr.kind === 'error') return fail(`Группы: ${gr.message}`)
+      savedGroupIds = gr.data.map((g) => g.groupId)
+    }
+
+    // Лабиринт: два зачётных захода с быстрым заполнением «одна дистанция захода на все группы»
+    // (как в Android); дальше организатор правит их на вкладке «Заходы». Уже созданные не трогаем.
+    let runsCount = 0
+    if (isLabyrinth) {
+      const existingRuns = await runRepository.getRuns(competitionId)
+      runsCount = existingRuns.kind === 'success' ? existingRuns.data.runs.length : 0
+      if (runsCount === 0) {
+        const distanceIds = [...distanceIdByKey.values()]
+        const runs = defaultLabyrinthRuns(savedGroupIds, distanceIds, LABYRINTH_DEFAULT_RUNS)
+        const rr = await runRepository.saveRuns({ competitionId, ...runs })
+        if (rr.kind === 'error') return fail(`Заходы: ${rr.message}`)
+        runsCount = runs.runs.length
+      }
     }
 
     analytics.trackEvent(
@@ -444,10 +472,14 @@ export function CreateCompetitionPage() {
         teamScoringAnalyticsValue(form.teamScoring),
         !isPastEvent && form.isFinishRegistration,
         isMixedFormat(distances, defaultFormat),
+        form.discipline.toLowerCase(),
+        runsCount,
+        form.chipReuse,
+        form.mispunchPolicy.toLowerCase(),
       ),
     )
     await queryClient.invalidateQueries({ queryKey: ['my-competitions'] })
-    navigate(`/management/${competitionId}`)
+    navigate(isLabyrinth ? `/management/${competitionId}?tab=runs` : `/management/${competitionId}`)
   }
 
   const editedDistance = distanceDialog?.index != null ? distances[distanceDialog.index] : undefined
@@ -505,6 +537,7 @@ export function CreateCompetitionPage() {
                 groupsWithoutControlTime={groupsWithoutControlTime}
                 distanceOptions={distanceOptions}
                 isPastEvent={isPastEvent}
+                distancesByRuns={form.discipline === DISCIPLINE_LABYRINTH}
                 onAdd={() => setGroupDialog({ index: null })}
                 onAddStandard={() => setShowStandardGroups(true)}
                 onEdit={(index) => setGroupDialog({ index })}
@@ -561,6 +594,7 @@ export function CreateCompetitionPage() {
           competitionControlTimeMinutes={form.controlTimeMinutes ? parseInt(form.controlTimeMinutes, 10) : null}
           competitionTeamCounted={form.teamScoring?.groupCountedResults ?? null}
           initial={editedGroup}
+          distancesByRuns={form.discipline === DISCIPLINE_LABYRINTH}
           onDismiss={() => setGroupDialog(null)}
           onSave={(group) => {
             const index = groupDialog.index
@@ -573,6 +607,9 @@ export function CreateCompetitionPage() {
         <StandardGroupsDialog
           distanceOptions={distanceOptions}
           existingTitles={groups.map((g) => g.title)}
+          titles={form.discipline === DISCIPLINE_LABYRINTH ? LABYRINTH_GROUP_TITLES : STANDARD_GROUP_TITLES}
+          preselectAll={form.discipline === DISCIPLINE_LABYRINTH}
+          distancesByRuns={form.discipline === DISCIPLINE_LABYRINTH}
           onDismiss={() => setShowStandardGroups(false)}
           onConfirm={addStandardGroups}
         />

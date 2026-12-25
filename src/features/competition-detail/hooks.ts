@@ -4,6 +4,7 @@ import { competitionRepository } from '../../api/competitionRepository'
 import { distanceRepository } from '../../api/distanceRepository'
 import { liveTrackRepository } from '../../api/liveTrackRepository'
 import { resultRepository } from '../../api/resultRepository'
+import { runRepository } from '../../api/runRepository'
 
 export function useCompetitionDetail(competitionId: string) {
   return useQuery({
@@ -127,5 +128,18 @@ export function useClubMatches(name: string | null) {
     },
     enabled: name != null,
     retry: false,
+  })
+}
+
+/** Заходы соревнования и сетка «группа × заход → дистанция» (лабиринт); пустые списки — без заходов. */
+export function useRuns(competitionId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['runs', competitionId],
+    queryFn: async () => {
+      const result = await runRepository.getRuns(competitionId)
+      if (result.kind === 'error') throw new Error(result.message)
+      return result.data
+    },
+    enabled,
   })
 }

@@ -219,6 +219,7 @@ export function buildResultsDiff(
       splits: effectiveSplits,
       isEditable: existing?.isEditable ?? true,
       isEdited: true,
+      runId: existing?.runId ?? null,
     }
 
     const groupMismatch = !!participant.groupName && !!row.groupTitle && participant.groupName !== row.groupTitle

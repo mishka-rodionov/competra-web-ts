@@ -67,6 +67,16 @@ export interface OrienteeringCompetition {
   teamScoring?: TeamScoring | null
   /** «Регистрация на финише»: участников вносят при считывании чипа на финише (Android). Нет у старых ответов сервера. */
   isFinishRegistration?: boolean
+  /** CLASSIC / LABYRINTH — дисциплина (решает только интерфейс и пресеты). Нет у старых ответов сервера. */
+  discipline?: string
+  /** SUM — как считается итог по заходам. */
+  runsAggregation?: string
+  /** DISQUALIFY / PENALTY — ошибка отметки (пропуск или КП не по порядку). */
+  mispunchPolicy?: string
+  /** Штраф за ошибку при PENALTY, секунд. */
+  mispunchPenaltySeconds?: number | null
+  /** «Переиспользовать чипы»: чип выдаётся на старте и возвращается после считывания (Android). */
+  chipReuse?: boolean
   /** Режим проведённой жеребьёвки (GENERAL / GROUP / DISTANCE); null — не проводилась. Нет у старых ответов сервера. */
   drawMode?: string | null
   /** Коридоры жеребьёвки по дистанциям. */
@@ -197,6 +207,12 @@ export interface CreateCompetitionRequest {
   /** «Регистрация на финише»: не передан — не менять. */
   isFinishRegistration?: boolean
   countdownTimer?: number | null
+  /** Лабиринт и переиспользование чипов: не передано — не менять. */
+  discipline?: string
+  mispunchPolicy?: string
+  /** Сохраняется только вместе с mispunchPolicy. */
+  mispunchPenaltySeconds?: number | null
+  chipReuse?: boolean
 }
 
 export interface CompetitionDetail {
@@ -254,4 +270,16 @@ export interface CompetitionDetail {
   teamScoring?: TeamScoring | null
   /** «Регистрация на финише»: участников вносят при считывании чипа на финише. Нет у старых ответов сервера. */
   isFinishRegistration?: boolean
+  /** CLASSIC / LABYRINTH — дисциплина (решает только интерфейс и пресеты). Нет у старых ответов сервера. */
+  discipline?: string
+  /** SUM — как считается итог по заходам. */
+  runsAggregation?: string
+  /** DISQUALIFY / PENALTY — ошибка отметки (пропуск или КП не по порядку). */
+  mispunchPolicy?: string
+  /** Штраф за ошибку при PENALTY, секунд. */
+  mispunchPenaltySeconds?: number | null
+  /** «Переиспользовать чипы»: чип выдаётся на старте и возвращается после считывания (Android). */
+  chipReuse?: boolean
+  /** Есть заходы — результаты по заходам и «Итог». */
+  hasRuns?: boolean
 }

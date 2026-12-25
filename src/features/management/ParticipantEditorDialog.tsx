@@ -153,7 +153,11 @@ export function ParticipantEditorDialog({
       startTime: startTimeMillis,
       // После жеребьёвки у Sportiduino номер чипа равен стартовому номеру — иначе дозаявленного
       // не найти при считывании чипа.
-      chipNumber: isLateEntry && competition.punchingSystem === 'SPORTIDUINO' ? numberInt : (editingParticipant?.chipNumber ?? 0),
+      // Переиспользование чипов: постоянного номера чипа нет — чип выдаётся на старте в приложении.
+      chipNumber:
+        isLateEntry && competition.punchingSystem === 'SPORTIDUINO' && !competition.chipReuse
+          ? numberInt
+          : (editingParticipant?.chipNumber ?? 0),
       comment: editingParticipant?.comment ?? null,
       isChipGiven: editingParticipant?.isChipGiven ?? false,
       isOutOfCompetition,

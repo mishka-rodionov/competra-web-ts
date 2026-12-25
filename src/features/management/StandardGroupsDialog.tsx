@@ -8,6 +8,11 @@ interface StandardGroupsDialogProps {
   distanceOptions: [string, string][]
   /** Названия уже созданных групп — их нельзя отметить повторно. */
   existingTitles: string[]
+  /** Предлагаемые группы; у лабиринта — LABYRINTH_GROUP_TITLES, все отмечены сразу. */
+  titles?: string[]
+  preselectAll?: boolean
+  /** Лабиринт: дистанции — по заходам, выбора дистанции по умолчанию нет. */
+  distancesByRuns?: boolean
   onDismiss: () => void
   onConfirm: (titles: string[], defaultDistanceKey: string) => void
 }
@@ -17,10 +22,18 @@ interface StandardGroupsDialogProps {
  * Пол и возраст выводятся из названия, дистанция — по совпадению названий, иначе выбранная.
  * Аналог Android — `StandardGroupsDialog.kt`.
  */
-export function StandardGroupsDialog({ distanceOptions, existingTitles, onDismiss, onConfirm }: StandardGroupsDialogProps) {
+export function StandardGroupsDialog({
+  distanceOptions,
+  existingTitles,
+  titles = STANDARD_GROUP_TITLES,
+  preselectAll = false,
+  distancesByRuns = false,
+  onDismiss,
+  onConfirm,
+}: StandardGroupsDialogProps) {
   const existing = new Set(existingTitles.map((t) => t.trim().toLowerCase()))
-  const available = STANDARD_GROUP_TITLES.filter((t) => !existing.has(t.toLowerCase()))
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const available = titles.filter((t) => !existing.has(t.toLowerCase()))
+  const [selected, setSelected] = useState<Set<string>>(() => (preselectAll ? new Set(available) : new Set()))
   const [defaultDistanceKey, setDefaultDistanceKey] = useState(distanceOptions[0]?.[0] ?? NO_DISTANCE_KEY)
 
   function toggle(title: string) {
@@ -64,7 +77,9 @@ export function StandardGroupsDialog({ distanceOptions, existingTitles, onDismis
         <p className="text-xs text-on-surface-variant">
           Пол и возраст заполнятся по названию: Ж14 — до 14 лет, М35 — 35 лет и старше, М21 — без ограничения.
         </p>
-        {distanceOptions.length > 0 ? (
+        {distancesByRuns ? (
+          <p className="text-xs text-on-surface-variant">Дистанции групп назначаются по заходам — на вкладке «Заходы».</p>
+        ) : distanceOptions.length > 0 ? (
           <>
             <LabeledSelect
               label="Дистанция по умолчанию"
@@ -86,7 +101,10 @@ export function StandardGroupsDialog({ distanceOptions, existingTitles, onDismis
           <button
             type="button"
             disabled={selected.size === 0}
-            onClick={() => onConfirm(STANDARD_GROUP_TITLES.filter((t) => selected.has(t)), defaultDistanceKey)}
+            onClick={() => onConfirm(
+                titles.filter((t) => selected.has(t)),
+                distancesByRuns ? NO_DISTANCE_KEY : defaultDistanceKey,
+              )}
             className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary disabled:opacity-50"
           >
             Добавить ({selected.size})

@@ -97,6 +97,14 @@ export interface CreateCompetitionFormState {
   teamScoring: TeamScoring | null
   /** «Регистрация на финише»: старт при нём — только по стартовой станции. */
   isFinishRegistration: boolean
+  /** CLASSIC / LABYRINTH — дисциплина; «Лабиринт» включает пресет (см. disciplinePatch). */
+  discipline: string
+  /** «Переиспользовать чипы» (выдача на старте в Android). */
+  chipReuse: boolean
+  /** DISQUALIFY / PENALTY — ошибка отметки. */
+  mispunchPolicy: string
+  /** Штраф за ошибку, секунд, строкой из поля ввода. */
+  mispunchPenaltySeconds: string
   punchingSystem: string
   startTimeMode: string
   startInterval: number

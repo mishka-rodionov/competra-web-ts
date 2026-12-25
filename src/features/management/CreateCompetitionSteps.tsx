@@ -10,6 +10,7 @@ import {
   REG_END_MODE_OPTIONS,
   START_INTERVAL_OPTIONS,
   START_TIME_MODE_HINT,
+  disciplinePatch,
   finishRegistrationPatch,
   startTimeModeOptionsFor,
   startTimeModePatch,
@@ -23,6 +24,7 @@ import { DistanceDetailsDialog } from './DistanceDetailsDialog'
 import { competitionStartMillis, isRegistrationStartAfterCompetition } from './createCompetitionValidation'
 import { ControlTimeFields } from './ControlTimeFields'
 import { LimitAndFeeFields } from './LimitAndFeeFields'
+import { LabyrinthFields } from './LabyrinthFields'
 import { GroupsWithoutControlTimeBanner, GroupsWithoutDistanceBanner, NoControlTimeBadge, NoDistanceBadge } from './NoDistanceNotice'
 import { TeamScoringFields } from './TeamScoringFields'
 import type { CreateCompetitionFormState, PendingDistance, PendingGroup, XmlCoursePreview } from './types'
@@ -88,6 +90,11 @@ export function BasicStep({
       <TextInput label="Описание" multiline value={form.description} onChange={(description) => onPatch({ description })} />
 
       <h2 className="mt-2 text-base font-medium text-fg">Параметры ориентирования</h2>
+      <LabyrinthFields
+        value={form}
+        onDiscipline={(discipline) => onPatch(disciplinePatch(discipline, form.punchingSystem, form.mispunchPenaltySeconds))}
+        onChange={onPatch}
+      />
       <CompetitionFormatFields direction={form.direction} byChoiceMode={form.byChoiceMode} onChange={onPatch} />
       <LabeledSelect
         label="Система отметки"
@@ -392,6 +399,8 @@ interface GroupsStepProps {
   groupsWithoutControlTime: PendingGroup[]
   distanceOptions: [string, string][]
   isPastEvent: boolean
+  /** Лабиринт: дистанции групп — по заходам, у группы их не показываем. */
+  distancesByRuns?: boolean
   onAdd: () => void
   onAddStandard: () => void
   onEdit: (index: number) => void
@@ -403,6 +412,7 @@ export function GroupsStep({
   groupsWithoutControlTime,
   distanceOptions,
   isPastEvent,
+  distancesByRuns = false,
   onAdd,
   onAddStandard,
   onEdit,
@@ -439,9 +449,9 @@ export function GroupsStep({
                 <span className="font-semibold text-fg">{g.title}</span>
                 <span className="text-sm text-on-surface-variant">
                   {ageStr}
-                  {distName != null && `Дистанция: ${distName}`}
+                  {distName != null && !distancesByRuns && `Дистанция: ${distName}`}
                 </span>
-                {distName == null && !isPastEvent && <NoDistanceBadge />}
+                {distName == null && !isPastEvent && !distancesByRuns && <NoDistanceBadge />}
                 {groupsWithoutControlTime.includes(g) && <NoControlTimeBadge />}
               </div>
               <div className="flex shrink-0 gap-3">
@@ -460,7 +470,13 @@ export function GroupsStep({
         titles={groupsWithoutControlTime.map((g) => g.title)}
         hint="Нажмите «Изменить» у группы и задайте КВ или задайте КВ соревнования на первом шаге — без этого мастер не завершить."
       />
-      {!isPastEvent && (
+      {distancesByRuns && (
+        <p className="text-sm text-on-surface-variant">
+          Дистанции групп назначаются по заходам: после «Завершить» создадутся два захода, их и сетку «группа × заход →
+          дистанция» можно поправить на вкладке «Заходы».
+        </p>
+      )}
+      {!isPastEvent && !distancesByRuns && (
         <GroupsWithoutDistanceBanner
           titles={groups.filter((g) => !distanceOptions.some(([key]) => key === g.distanceKey)).map((g) => g.title)}
         />

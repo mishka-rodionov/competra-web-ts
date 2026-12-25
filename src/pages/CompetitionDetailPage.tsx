@@ -174,6 +174,7 @@ export function CompetitionDetailPage() {
                 direction={detail.direction}
                 byChoiceMode={detail.byChoiceMode}
                 hasTeamScoring={detail.teamScoring != null}
+                hasRuns={detail.hasRuns ?? false}
               />
             )}
           </div>

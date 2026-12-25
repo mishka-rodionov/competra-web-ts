@@ -76,6 +76,12 @@ export function InfoTab({ detail }: { detail: CompetitionDetail }) {
         {detail.isFinishRegistration && (
           <Field label="Регистрация" value="На финише — организатор вносит участников при считывании чипа" />
         )}
+        {detail.discipline === 'LABYRINTH' && (
+          <Field label="Дисциплина" value="Спортивный лабиринт — несколько заходов, итог по сумме времени" />
+        )}
+        {detail.mispunchPolicy === 'PENALTY' && detail.mispunchPenaltySeconds != null && (
+          <Field label="Ошибка отметки" value={`Штраф +${detail.mispunchPenaltySeconds} с за каждый пропущенный КП или КП не по порядку`} />
+        )}
       </InfoCard>
 
       {hasRegistrationInfo && (

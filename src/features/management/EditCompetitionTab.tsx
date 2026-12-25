@@ -10,6 +10,7 @@ import { TimeZoneSelect } from '../../components/TimeZoneSelect'
 import { DEFAULT_TIME_ZONE, utcMillisToZonedDate, utcMillisToZonedTime, zonedDateTimeToUtcMillis } from '../../lib/dateUtils'
 import type { OrienteeringCompetition } from '../../types/competition'
 import {
+  disciplinePatch,
   formatIntervalSeconds,
   punchingSystemOptionsFor,
   START_INTERVAL_OPTIONS,
@@ -27,6 +28,8 @@ import { CompetitionFormatFields } from './CompetitionFormatFields'
 import { TeamScoringFields } from './TeamScoringFields'
 import { ControlTimeFields } from './ControlTimeFields'
 import { LimitAndFeeFields } from './LimitAndFeeFields'
+import { LabyrinthFields } from './LabyrinthFields'
+import { labyrinthRequestFields } from './labyrinthRequest'
 
 interface EditFormState {
   title: string
@@ -63,6 +66,10 @@ interface EditFormState {
   website: string
   regulationUrl: string
   mapUrl: string
+  discipline: string
+  chipReuse: boolean
+  mispunchPolicy: string
+  mispunchPenaltySeconds: string
 }
 
 function toForm(competition: OrienteeringCompetition): EditFormState {
@@ -107,6 +114,10 @@ function toForm(competition: OrienteeringCompetition): EditFormState {
     website: c.website ?? '',
     regulationUrl: c.regulationUrl ?? '',
     mapUrl: c.mapUrl ?? '',
+    discipline: competition.discipline || 'CLASSIC',
+    chipReuse: competition.chipReuse ?? false,
+    mispunchPolicy: competition.mispunchPolicy || 'DISQUALIFY',
+    mispunchPenaltySeconds: competition.mispunchPenaltySeconds?.toString() ?? '',
   }
 }
 
@@ -187,6 +198,7 @@ export function EditCompetitionTab({ competition }: { competition: OrienteeringC
       scoreOvertimePolicy: form.scoreOvertimePolicy,
       byChoiceMode: form.byChoiceMode,
       teamScoring: teamScoringRequest(form.teamScoring, hasScoreCourses),
+      ...labyrinthRequestFields(form),
     })
 
     if (result.kind === 'success') {
@@ -245,6 +257,11 @@ export function EditCompetitionTab({ competition }: { competition: OrienteeringC
       <LabeledSelect label="Статус" value={form.status} options={STATUS_OPTIONS} onChange={(status) => patch({ status })} />
 
       <h2 className="mt-2 text-base font-medium text-fg">Параметры ориентирования</h2>
+      <LabyrinthFields
+        value={form}
+        onDiscipline={(discipline) => patch(disciplinePatch(discipline, form.punchingSystem, form.mispunchPenaltySeconds))}
+        onChange={patch}
+      />
       <CompetitionFormatFields direction={form.direction} byChoiceMode={form.byChoiceMode} onChange={patch} />
       <LabeledSelect
         label="Система отметки"

@@ -11,7 +11,8 @@ import { parseResultsExcel } from '../../lib/resultsExcelParser'
 import { buildResultsDiff, parseResultsHtml, type ImportResultsDiff } from '../../lib/resultsHtmlParser'
 import type { PastResultsImportPlan } from '../../lib/pastResultsImportPlanner'
 import type { OrienteeringCompetition } from '../../types/competition'
-import { useParticipants, useResults } from '../competition-detail/hooks'
+import { useParticipants, useResults, useRuns } from '../competition-detail/hooks'
+import { orderedRuns } from '../../lib/runTotals'
 import { ImportPastResultsReviewDialog } from './ImportPastResultsReviewDialog'
 import { ImportResultsReviewDialog } from './ImportResultsReviewDialog'
 import { competitionToFields } from './types'
@@ -31,6 +32,10 @@ export function ManageResultsTab({ competition }: { competition: OrienteeringCom
   const [parsingExcel, setParsingExcel] = useState(false)
 
   const resultsStatus = competition.competition.resultsStatus
+  const { data: runsData } = useRuns(competitionId)
+  const runs = orderedRuns(runsData)
+  // Импорт протоколов (HTML/Excel) не знает про заходы — у лабиринта он выключен.
+  const hasRuns = runs.length > 0
 
   async function handlePublish() {
     setPublishing(true)
@@ -135,6 +140,11 @@ export function ManageResultsTab({ competition }: { competition: OrienteeringCom
 
       <div className="flex flex-col gap-2 rounded-lg border border-outline-variant bg-surface p-3">
         <span className="text-sm font-semibold text-fg">Импорт результатов</span>
+        {hasRuns ? (
+          <span className="text-sm text-on-surface-variant">
+            У соревнования с заходами импорт протоколов недоступен — результаты заходов приходят из приложения.
+          </span>
+        ) : (
         <div className="flex flex-wrap gap-2">
           <label className="cursor-pointer rounded-md border border-outline px-3 py-1.5 text-center text-sm text-fg">
             Импорт из HTML-протокола
@@ -164,6 +174,7 @@ export function ManageResultsTab({ competition }: { competition: OrienteeringCom
             />
           </label>
         </div>
+        )}
         {importError && <ErrorMessage message={importError} />}
       </div>
 
@@ -190,9 +201,26 @@ export function ManageResultsTab({ competition }: { competition: OrienteeringCom
       ) : !results || results.length === 0 ? (
         <EmptyState text="Результаты ещё не опубликованы." />
       ) : (
-        <p className="text-base text-fg">
-          Всего результатов: {results.length} (финишировали: {results.filter((r) => r.status === 'FINISHED').length})
-        </p>
+        <>
+          <p className="text-base text-fg">
+            Всего результатов: {results.length} (финишировали: {results.filter((r) => r.status === 'FINISHED').length})
+          </p>
+          {hasRuns && (
+            <ul className="text-sm text-on-surface-variant">
+              {runs.map((run) => {
+                const runResults = results.filter((r) => r.runId === run.id)
+                return (
+                  <li key={run.id}>
+                    {run.title}
+                    {!run.counted && ' (вне зачёта)'}: {runResults.length}, финишировали{' '}
+                    {runResults.filter((r) => r.status === 'FINISHED').length}
+                  </li>
+                )
+              })}
+              <li>Итог по заходам — на странице соревнования, вкладка «Результаты» → «Итог».</li>
+            </ul>
+          )}
+        </>
       )}
 
       {showPublishConfirm && (

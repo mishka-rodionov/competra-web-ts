@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { TabBar } from '../components/TabBar'
@@ -7,7 +7,9 @@ import { DistancesTab } from '../features/competition-detail/DistancesTab'
 import { useDistances } from '../features/competition-detail/hooks'
 import { EditCompetitionTab } from '../features/management/EditCompetitionTab'
 import { LinkRequestsTab } from '../features/management/LinkRequestsTab'
-import { useGroups, useManagedCompetition } from '../features/management/hooks'
+import { useGroups, useManagedCompetition, useRuns } from '../features/management/hooks'
+import { RunsTab } from '../features/management/RunsTab'
+import { DISCIPLINE_LABYRINTH } from '../types/runs'
 import { ManageGroupsTab } from '../features/management/ManageGroupsTab'
 import { ManageResultsTab } from '../features/management/ManageResultsTab'
 import { GroupsWithoutControlTimeBanner, GroupsWithoutDistanceBanner } from '../features/management/NoDistanceNotice'
@@ -27,6 +29,7 @@ const TABS = [
   { key: 'groups', label: 'Группы' },
   { key: 'participants', label: 'Участники' },
   { key: 'distances', label: 'Дистанции' },
+  { key: 'runs', label: 'Заходы' },
   { key: 'results', label: 'Результаты' },
   { key: 'links', label: 'Заявки' },
 ]
@@ -35,17 +38,34 @@ const TABS = [
 export function ManageCompetitionPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const [tab, setTab] = useState('edit')
+  // ?tab=runs — после создания лабиринта мастер открывает сразу вкладку «Заходы».
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState(() => searchParams.get('tab') ?? 'edit')
   const { data: competition, isLoading, isError, error } = useManagedCompetition(id!)
   const { data: pendingCounts } = usePendingLinkCounts()
   const pendingLinks = pendingCounts?.[id!] ?? 0
-  const tabs = TABS.map((t) => (t.key === 'links' && pendingLinks > 0 ? { ...t, label: `Заявки (${pendingLinks})` } : t))
+  const { data: runs } = useRuns(id!)
+  const hasRuns = (runs?.runs.length ?? 0) > 0
+  // Вкладка «Заходы» — у лабиринта и у соревнования, где заходы уже есть.
+  const showRuns = competition?.discipline === DISCIPLINE_LABYRINTH || hasRuns
+  const tabs = TABS.filter((t) => t.key !== 'runs' || showRuns).map((t) =>
+    t.key === 'links' && pendingLinks > 0 ? { ...t, label: `Заявки (${pendingLinks})` } : t,
+  )
   const { data: groups } = useGroups(id!)
   const { data: distances } = useDistances(id!)
   // У прошедшего соревнования (импорт протоколов) группы без дистанций — норма, напоминать не о чем.
   const isFinished = competition?.competition.status === 'FINISHED' || competition?.competition.status === 'ARCHIVED'
+  // С заходами дистанция группы — в сетке: без дистанции группа, у которой нет ни одной клетки.
   const noDistanceTitles =
-    groups && distances && !isFinished ? groupsWithoutDistance(groups, distances).map((g) => g.title) : []
+    groups && distances && !isFinished
+      ? hasRuns
+        ? groups
+            .filter((g) => !runs!.groupDistances.some((c) => c.groupId === g.groupId && distances.some((d) => d.id === c.distanceId)))
+            .map((g) => g.title)
+        : showRuns
+          ? []
+          : groupsWithoutDistance(groups, distances).map((g) => g.title)
+      : []
   // Группы на дистанции с баллами со штрафом без КВ (своего и соревнования) — штраф не начислится.
   const competitionFormat = competitionCourseFormat(competition?.direction, competition?.byChoiceMode)
   const noControlTimeTitles =
@@ -85,7 +105,10 @@ export function ManageCompetitionPage() {
           )}
           {noDistanceTitles.length > 0 && (
             <div className="px-4 pt-4">
-              <GroupsWithoutDistanceBanner titles={noDistanceTitles} onOpenGroups={tab === 'groups' ? undefined : () => setTab('groups')} />
+              <GroupsWithoutDistanceBanner
+                titles={noDistanceTitles}
+                onOpenGroups={tab === (showRuns ? 'runs' : 'groups') ? undefined : () => setTab(showRuns ? 'runs' : 'groups')}
+              />
             </div>
           )}
           <div className="flex-1 overflow-y-auto">
@@ -109,6 +132,7 @@ export function ManageCompetitionPage() {
                 isStartCpRequired={competition.startTimeMode === 'BY_START_STATION'}
               />
             )}
+            {tab === 'runs' && <RunsTab competitionId={competition.competitionId} competitionStatus={competition.competition.status} />}
             {tab === 'results' && <ManageResultsTab competition={competition} />}
             {tab === 'links' && <LinkRequestsTab competitionId={competition.competitionId} />}
           </div>

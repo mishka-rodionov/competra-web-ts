@@ -11,6 +11,14 @@ export const STANDARD_GROUP_TITLES = [
   'Open',
 ]
 
+/** Группы, которые предлагает пресет «Лабиринт»: детские М/Ж 8–18 и элита МЭ/ЖЭ (как в Android). */
+export const LABYRINTH_GROUP_TITLES = [
+  'М8', 'Ж8', 'М10', 'Ж10', 'М12', 'Ж12', 'М14', 'Ж14', 'М16', 'Ж16', 'М18', 'Ж18',
+  'МЭ', 'ЖЭ',
+]
+
+const ELITE_REGEX = /^\s*(М|M|Ж|W|F)\s*(Э|E)\s*$/i
+
 /** Пол ('M' / 'F' / null) и возраст (год соревнования − год рождения), выведенные из названия группы. */
 export interface GroupTitleInfo {
   gender: string | null
@@ -28,6 +36,11 @@ const TITLE_REGEX = /^\s*(МЖ|MW|ЖМ|WM|М|M|Ж|W|F|Д)\s*(\d{1,2})/i
  * группы (Open, «Новички»).
  */
 export function parseGroupTitle(title: string): GroupTitleInfo | null {
+  const elite = ELITE_REGEX.exec(title)
+  if (elite) {
+    const letter = elite[1].toUpperCase()
+    return { gender: letter === 'М' || letter === 'M' ? 'M' : 'F', minAge: null, maxAge: null }
+  }
   const match = TITLE_REGEX.exec(title)
   if (!match) return null
   const letter = match[1].toUpperCase()

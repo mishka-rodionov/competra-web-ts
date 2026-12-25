@@ -24,3 +24,6 @@ export function useGroups(competitionId: string, enabled = true) {
     enabled,
   })
 }
+
+
+export { useRuns } from '../competition-detail/hooks'

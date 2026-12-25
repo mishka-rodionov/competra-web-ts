@@ -19,6 +19,8 @@ interface GroupDialogProps {
   competitionTeamCounted?: number | null
   /** Группа для правки; не задана — создаётся новая. */
   initial?: PendingGroup
+  /** Лабиринт: дистанции групп назначаются по заходам — выбора дистанции у группы нет. */
+  distancesByRuns?: boolean
   onDismiss: () => void
   onSave: (group: PendingGroup) => void
 }
@@ -34,6 +36,7 @@ export function GroupDialog({
   competitionControlTimeMinutes,
   competitionTeamCounted = null,
   initial,
+  distancesByRuns = false,
   onDismiss,
   onSave,
 }: GroupDialogProps) {
@@ -81,7 +84,7 @@ export function GroupDialog({
       minAge: minAge ? parseInt(minAge, 10) : null,
       maxAge: maxAge ? parseInt(maxAge, 10) : null,
       maxParticipants: maxParticipants ? parseInt(maxParticipants, 10) : null,
-      distanceKey,
+      distanceKey: distancesByRuns ? NO_DISTANCE_KEY : distanceKey,
       timeLimitMinutes: timeLimitMinutes ? parseInt(timeLimitMinutes, 10) : null,
       scorePenaltyPerMinute: isScoreO && scorePenaltyPerMinute ? parseInt(scorePenaltyPerMinute, 10) : null,
       maxLatenessMinutes: isScoreO && maxLatenessMinutes ? parseInt(maxLatenessMinutes, 10) : null,
@@ -173,7 +176,9 @@ export function GroupDialog({
             />
           </>
         )}
-        {distanceOptions.length === 0 ? (
+        {distancesByRuns ? (
+          <p className="text-sm text-on-surface-variant">Дистанции группы назначаются по заходам — на вкладке «Заходы».</p>
+        ) : distanceOptions.length === 0 ? (
           <p className="text-sm text-on-surface-variant">
             Дистанций пока нет — группа будет без дистанции. Назначьте её позже на вкладке «Группы» соревнования.
           </p>

@@ -100,6 +100,45 @@ export function finishRegistrationPatch(
 }
 
 /**
+ * Смена дисциплины. «Лабиринт» — пресет (docs/specs/labyrinth.md): старт по станции, переиспользование
+ * чипов, штраф 30 с за ошибку, направление «в заданном направлении». Обратно на «Классику» пресет не
+ * откатывается — как в Android (`OrienteeringCreatorViewModel`).
+ */
+export function disciplinePatch(
+  discipline: string,
+  punchingSystem: string,
+  mispunchPenaltySeconds: string,
+): {
+  discipline: string
+  startTimeMode?: string
+  punchingSystem?: string
+  chipReuse?: boolean
+  mispunchPolicy?: string
+  mispunchPenaltySeconds?: string
+  direction?: string
+} {
+  if (discipline !== 'LABYRINTH') return { discipline }
+  return {
+    discipline,
+    direction: 'FORWARD',
+    ...startTimeModePatch('BY_START_STATION', punchingSystem),
+    chipReuse: true,
+    mispunchPolicy: 'PENALTY',
+    mispunchPenaltySeconds: mispunchPenaltySeconds || '30',
+  }
+}
+
+export const DISCIPLINE_OPTIONS: [string, string][] = [
+  ['CLASSIC', 'Классика'],
+  ['LABYRINTH', 'Спортивный лабиринт'],
+]
+
+export const MISPUNCH_POLICY_OPTIONS: [string, string][] = [
+  ['DISQUALIFY', 'Снятие (DSQ)'],
+  ['PENALTY', 'Штраф по времени'],
+]
+
+/**
  * Стандартные коды стартовой и финишной станций системы отметки — подставляются в пустые поля
  * дистанции. При добавлении новой системы отметки задай её коды (как PunchingSystem в Android).
  */

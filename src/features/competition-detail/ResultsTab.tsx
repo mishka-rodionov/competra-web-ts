@@ -17,7 +17,9 @@ import {
   resultStatusLabel,
 } from '../competitions/labels'
 import { LinkSuggestionBanner } from '../participant-links/LinkSuggestionBanner'
-import { useParticipants, useResults } from './hooks'
+import { useParticipants, useResults, useRuns } from './hooks'
+import { RunTotalsView } from './RunTotalsView'
+import { distanceIdFor, orderedRuns } from '../../lib/runTotals'
 import { TeamStandingsView } from './TeamStandingsView'
 
 const LIVE_STATUSES = new Set(['IN_PROGRESS', 'STARTED'])
@@ -32,7 +34,12 @@ interface ResultsTabProps {
   byChoiceMode?: string
   /** В соревновании включён командный зачёт — показывается переключатель «Личный / Командный». */
   hasTeamScoring?: boolean
+  /** Есть заходы (лабиринт) — вкладки «Итог» и заходы. */
+  hasRuns?: boolean
 }
+
+/** Вкладка «Итог» среди вкладок заходов. */
+const TOTAL_TAB = 'total'
 
 export function ResultsTab({
   competitionId,
@@ -42,8 +49,11 @@ export function ResultsTab({
   direction,
   byChoiceMode,
   hasTeamScoring = false,
+  hasRuns = false,
 }: ResultsTabProps) {
   const [showTeam, setShowTeam] = useState(false)
+  const [runTab, setRunTab] = useState(TOTAL_TAB)
+  const { data: runsData } = useRuns(competitionId, hasRuns)
   const competitionFormat = competitionCourseFormat(direction, byChoiceMode)
   const groupsById = new Map(groups.map((g) => [g.groupId, g]))
   const { data: results, isLoading, isError, error } = useResults(competitionId, competitionStatus)
@@ -55,8 +65,15 @@ export function ResultsTab({
 
   const participantsById = new Map((participants ?? []).map((p) => [p.id, p]))
   const groupOrder = groups.map((g) => g.groupId)
+  const runs = hasRuns && runsData && runsData.runs.length > 0 ? runsData : null
+  const runList = orderedRuns(runs)
+  const selectedRun = runs ? (runList.find((r) => r.id === runTab) ?? null) : null
+  // С заходами вкладка захода показывает только его результаты и группы, которые его бегут.
+  const visibleResults = selectedRun
+    ? results.filter((r) => r.runId === selectedRun.id && distanceIdFor(runs!, selectedRun.id, r.groupId) != null)
+    : results
   const resultsByGroup = new Map<number, OrienteeringResult[]>()
-  for (const r of results) {
+  for (const r of visibleResults) {
     const list = resultsByGroup.get(r.groupId) ?? []
     list.push(r)
     resultsByGroup.set(r.groupId, list)
@@ -106,8 +123,27 @@ export function ResultsTab({
           ))}
         </div>
       )}
+      {runs && (
+        <div className="flex flex-wrap gap-2">
+          {[{ id: TOTAL_TAB, title: 'Итог', counted: true }, ...runList].map((run) => (
+            <button
+              key={run.id}
+              type="button"
+              onClick={() => setRunTab(run.id)}
+              className={`rounded-full border px-3 py-1 text-sm ${
+                run.id === (selectedRun?.id ?? TOTAL_TAB) ? 'border-primary bg-primary text-on-primary' : 'border-outline text-fg'
+              }`}
+            >
+              {run.counted ? run.title : `${run.title} (вне зачёта)`}
+            </button>
+          ))}
+        </div>
+      )}
+      {runs && !selectedRun && !showTeam && (
+        <RunTotalsView runs={runs} groups={groups} participants={participants ?? []} results={results} />
+      )}
       {showTeam && <TeamStandingsView competitionId={competitionId} competitionStatus={competitionStatus} />}
-      {!showTeam && sortedGroupIds.map((groupId) => {
+      {!showTeam && (!runs || selectedRun) && sortedGroupIds.map((groupId) => {
         // Место есть только у FINISHED: OVERTIME и снятые уходят в конец, участник вне конкурса
         // стоит среди финишировавших по своему результату.
         // Формат — у каждой группы свой (по её дистанции). Колонка очков и график набора очков —
@@ -212,7 +248,13 @@ function GroupResultsCard({ competitionId, groupId, groupTitle, groupResults, is
                   )}
                 </td>
                 {isByChoice && <td className="py-2 pr-2 text-fg">{result.totalScore ?? '—'}</td>}
-                <td className="py-2 pr-2 text-fg">{result.totalTime != null ? formatTime(result.totalTime) : '—'}</td>
+                <td className="py-2 pr-2 text-fg">
+                  {result.totalTime != null ? formatTime(result.totalTime) : '—'}
+                  {/* Штраф за ошибки отметки (лабиринт): в итог входит время + штраф. */}
+                  {result.penaltyTime > 0 && result.status === 'FINISHED' && (
+                    <div className="text-xs text-error">штраф +{formatTime(result.penaltyTime)}</div>
+                  )}
+                </td>
                 <td className={`py-2 text-xs font-medium ${resultStatusColorClass(result.status)}`}>
                   {resultStatusLabel(result.status)}
                 </td>
