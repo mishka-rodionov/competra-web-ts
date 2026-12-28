@@ -27,3 +27,19 @@ export class UnauthorizedError extends Error {
     this.name = 'UnauthorizedError'
   }
 }
+
+/** Запрос не дошёл до сервера: нет интернета, обрыв связи. Исходная ошибка браузера — в `cause`. */
+export class NoConnectionError extends Error {
+  constructor(cause: unknown) {
+    super('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', { cause })
+    this.name = 'NoConnectionError'
+  }
+}
+
+/** Сервер ответил не JSON: страница ошибки прокси, пустое тело. */
+export class InvalidResponseError extends Error {
+  constructor(httpStatus: number) {
+    super('На сервере произошла ошибка. Попробуйте позже.', { cause: `HTTP ${httpStatus}` })
+    this.name = 'InvalidResponseError'
+  }
+}

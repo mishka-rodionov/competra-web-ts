@@ -75,6 +75,10 @@ export function resultStatusLabel(status: string): string {
       return 'Прев. КВ'
     case 'DSQ':
       return 'Дискв.'
+    case 'STARTED':
+      return 'На дистанции'
+    case 'REGISTERED':
+      return '—'
     default:
       return status
   }

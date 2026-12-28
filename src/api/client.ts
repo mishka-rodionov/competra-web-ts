@@ -1,6 +1,6 @@
 import { tokenStorage } from '../auth/tokenStorage'
 import type { CommonModel } from './types'
-import { UnauthorizedError } from './types'
+import { InvalidResponseError, NoConnectionError, UnauthorizedError } from './types'
 
 /** VITE_API_BASE_URL (в `.env.local`) — прогнать клиент против локального бэкенда до его деплоя. */
 export const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.competra.ru/api'
@@ -71,7 +71,11 @@ async function performFetch(path: string, options: RequestOptions): Promise<Resp
     const token = tokenStorage.getToken()
     if (token) finalHeaders.set('Authorization', `Bearer ${token}`)
   }
-  return fetch(`${BASE_URL}${path}`, { ...rest, headers: finalHeaders })
+  try {
+    return await fetch(`${BASE_URL}${path}`, { ...rest, headers: finalHeaders })
+  } catch (e) {
+    throw new NoConnectionError(e)
+  }
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<CommonModel<T>> {
@@ -84,7 +88,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<C
     if (response.status === 401) throw new UnauthorizedError()
   }
 
-  return response.json() as Promise<CommonModel<T>>
+  try {
+    return (await response.json()) as CommonModel<T>
+  } catch (e) {
+    // SyntaxError — тело не JSON; остальное — связь оборвалась, пока читали ответ.
+    throw e instanceof SyntaxError ? new InvalidResponseError(response.status) : new NoConnectionError(e)
+  }
 }
 
 /** Запрос без авторизации — для публичных эндпоинтов. */

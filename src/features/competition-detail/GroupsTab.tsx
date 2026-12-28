@@ -58,6 +58,7 @@ export function GroupsTab({
 }: GroupsTabProps) {
   const isLoggedIn = useIsLoggedIn()
   const [dialogGroup, setDialogGroup] = useState<ParticipantGroupDetail | null>(null)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
   const anyRegistered = registeredGroupId != null
 
   return (
@@ -69,7 +70,7 @@ export function GroupsTab({
           {registrationOpen ? (
             <button
               type="button"
-              onClick={onCancelRegistration}
+              onClick={() => setConfirmingCancel(true)}
               className="rounded-md border border-outline px-3 py-1.5 text-sm text-fg"
             >
               Отменить регистрацию
@@ -80,6 +81,36 @@ export function GroupsTab({
         </div>
       )}
       {registerError && <ErrorMessage message={registerError} />}
+
+      {confirmingCancel && (
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4">
+          <div className="w-full max-w-sm rounded-lg bg-surface p-4">
+            <h3 className="text-lg font-medium text-fg">Отменить регистрацию?</h3>
+            <p className="mt-2 text-sm text-on-surface-variant">
+              Вы пропадёте из списка участников. Зарегистрироваться снова можно, только пока регистрация открыта.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmingCancel(false)}
+                className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg"
+              >
+                Не отменять
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmingCancel(false)
+                  onCancelRegistration()
+                }}
+                className="flex-1 rounded-md bg-error px-4 py-2 text-sm text-on-error"
+              >
+                Отменить регистрацию
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {groups.length === 0 ? (
         <EmptyState text="Группы ещё не добавлены" />

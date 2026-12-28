@@ -1,6 +1,8 @@
 import { DebugErrorReporter } from '../lib/debugErrorReporter'
 import { HTTP_UNAUTHORIZED, UnauthorizedError, type ApiResult, type CommonModel } from './types'
 
+const DEFAULT_ERROR_MESSAGE = 'Не удалось выполнить запрос. Попробуйте ещё раз'
+
 /**
  * Оборачивает вызов API в ApiResult. Успех — только если status === 1 и result не пуст.
  * В отличие от Kotlin-версии, репортит сетевые ошибки в DebugErrorReporter здесь же
@@ -41,14 +43,15 @@ export async function safeApiCallUnit(call: () => Promise<CommonModel<unknown>>)
  * показываем понятную фразу вместо «Unknown error».
  */
 function errorMessage(response: CommonModel<unknown>): string {
-  return response.errors?.[0]?.message || 'Не удалось выполнить запрос. Попробуйте ещё раз'
+  return response.errors?.[0]?.message || DEFAULT_ERROR_MESSAGE
 }
 
 function handleError(e: unknown): { kind: 'error'; message: string; code?: number } {
   if (e instanceof UnauthorizedError) {
     return { kind: 'error', message: e.message, code: HTTP_UNAUTHORIZED }
   }
-  const message = e instanceof Error ? e.message : 'Network error'
-  DebugErrorReporter.report(message)
+  const message = e instanceof Error ? e.message : DEFAULT_ERROR_MESSAGE
+  // Пользователю — русский текст, в отладочный баннер — ещё и исходная причина.
+  DebugErrorReporter.report(e instanceof Error && e.cause ? `${message} (${String(e.cause)})` : message)
   return { kind: 'error', message }
 }
