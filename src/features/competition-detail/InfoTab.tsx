@@ -58,7 +58,7 @@ export function InfoTab({ detail }: { detail: CompetitionDetail }) {
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex gap-2">
-        <span className={`rounded-full bg-surface-variant px-3 py-1 text-xs font-medium ${statusColorClass(detail.status)}`}>
+        <span className={`rounded-full border border-outline-variant bg-surface px-3 py-1 text-xs font-medium ${statusColorClass(detail.status)}`}>
           {statusLabel(detail.status)}
         </span>
         <span className="rounded-full bg-surface-variant px-3 py-1 text-xs font-medium text-on-surface-variant">

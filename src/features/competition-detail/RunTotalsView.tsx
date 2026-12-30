@@ -47,7 +47,7 @@ export function RunTotalsView({ runs, groups, participants, results }: RunTotals
         return (
           <div key={group.groupId} className="overflow-x-auto rounded-lg border border-outline-variant bg-surface p-4">
             <h3 className="mb-2 text-sm font-semibold text-fg">{group.title}</h3>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-outline-variant text-left text-xs text-on-surface-variant">
                   <th className="py-1 pr-2 font-normal">#</th>

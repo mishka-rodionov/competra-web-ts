@@ -220,7 +220,7 @@ function GroupResultsCard({ competitionId, groupId, groupTitle, groupResults, is
           </div>
         )}
       </div>
-      <table className="w-full text-sm">
+      <table className="w-full text-sm tabular-nums">
         <thead>
           <tr className="border-b border-outline-variant text-left text-xs text-on-surface-variant">
             <th className="py-1 pr-2 font-normal">#</th>

@@ -79,7 +79,7 @@ export function ParticipantSplitsPage() {
           {splits.length === 0 || startTs == null ? (
             <p className="pt-2 text-base text-on-surface-variant">Сплиты отсутствуют</p>
           ) : (
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-outline-variant text-left text-xs text-on-surface-variant">
                   <th className="w-16 py-1.5 pl-1 pr-2 font-normal">№</th>
@@ -137,7 +137,7 @@ function SummaryColumn({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5">
       <span className="text-xs text-on-surface-variant">{label}</span>
-      <span className="text-sm font-medium text-fg">{value}</span>
+      <span className="text-sm font-medium tabular-nums text-fg">{value}</span>
     </div>
   )
 }

@@ -11,12 +11,12 @@ export const PHASE_LABELS: Record<string, string> = {
 }
 
 export const PHASE_COLORS: Record<string, string> = {
-  BASE: '#2F9E44',
-  BUILD: '#F08C00',
-  PEAK: '#E03131',
-  RACE: '#9C36B5',
-  RECOVERY: '#1C7ED6',
-  TRANSITION: '#868E96',
+  BASE: 'var(--les-chart-phase-base)',
+  BUILD: 'var(--les-chart-phase-build)',
+  PEAK: 'var(--les-chart-phase-peak)',
+  RACE: 'var(--les-chart-phase-race)',
+  RECOVERY: 'var(--les-chart-phase-recovery)',
+  TRANSITION: 'var(--les-chart-phase-transition)',
 }
 
 /** Заготовки распределения по зонам Z1..Z5 — как на Android. */

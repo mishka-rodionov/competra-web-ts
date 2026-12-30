@@ -277,13 +277,13 @@ function ReviewResultRow({
     <div className={`flex flex-col gap-0.5 py-1 ${bgClass}`}>
       <div className="flex items-center gap-2">
         <div className="w-8">{showCheckbox && change && <input type="checkbox" checked={checked} onChange={(e) => onCheckedChange(e.target.checked)} />}</div>
-        <span className="w-8 text-sm text-fg">{display ? resultPlaceLabel(display) : '—'}</span>
+        <span className="w-8 text-sm tabular-nums text-fg">{display ? resultPlaceLabel(display) : '—'}</span>
         <div className={isByChoice ? 'w-32 flex-none' : 'flex-1'}>
           <div className="text-fg">{`${row.participant.lastName} ${row.participant.firstName}`}</div>
           {row.participant.startNumber && <div className="text-xs text-on-surface-variant">№{row.participant.startNumber}</div>}
         </div>
         {isByChoice && <span className="w-14 text-fg">{display?.totalScore ?? '—'}</span>}
-        <span className="w-20 text-fg">{display?.totalTime != null ? formatTime(display.totalTime) : '—'}</span>
+        <span className="w-20 tabular-nums text-fg">{display?.totalTime != null ? formatTime(display.totalTime) : '—'}</span>
         <span className={`w-20 text-xs font-medium ${display ? resultStatusColorClass(display.status) : ''}`}>{display ? resultStatusLabel(display.status) : '—'}</span>
       </div>
       {highlighted && change && <p className="pl-10 text-sm text-on-surface-variant">{change.changeSummary}</p>}

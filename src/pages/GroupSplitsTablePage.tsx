@@ -75,7 +75,7 @@ export function GroupSplitsTablePage() {
         <p className="p-4 text-on-surface-variant">Сплиты по группе отсутствуют</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="border-collapse text-sm">
+          <table className="border-collapse text-sm tabular-nums">
             <thead>
               <tr>
                 <th className="sticky left-0 w-36 bg-bg" />

@@ -41,7 +41,7 @@ export function statusColorClass(status: string): string {
     case 'STARTED':
       return 'text-secondary'
     case 'FINISHED':
-      return 'text-outline'
+      return 'text-finished-status'
     default:
       return 'text-on-surface-variant'
   }

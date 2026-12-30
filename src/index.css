@@ -27,6 +27,13 @@
   --color-on-error: var(--les-on-error);
   /* Предупреждение, не ошибка: «не хватает данных, но провести соревнование можно». */
   --color-warning: var(--les-warning);
+  /* Статус «Завершено»: приглушённее остальных, но читается. */
+  --color-finished-status: var(--les-finished-status);
+  /* Призовые места рейтинга; текст на медали — on-medal. */
+  --color-medal-gold: var(--les-medal-gold);
+  --color-medal-silver: var(--les-medal-silver);
+  --color-medal-bronze: var(--les-medal-bronze);
+  --color-on-medal: var(--les-on-medal);
 
   --radius-xs: 0.25rem;
   --radius-sm: 0.5rem;
@@ -46,11 +53,11 @@
   --les-on-primary: #ffffff;
   --les-primary-container: #b6e5c9;
   --les-on-primary-container: #0a2417;
-  --les-secondary: #c8643c;
+  --les-secondary: #ad5431;
   --les-on-secondary: #ffffff;
   --les-secondary-container: #fcdbc8;
   --les-on-secondary-container: #3a1a0c;
-  --les-tertiary: #6b7a5a;
+  --les-tertiary: #616e51;
   --les-outline: #7e877c;
   --les-outline-variant: #c9cec3;
   --les-error: #b3261e;
@@ -63,6 +70,64 @@
   --les-compliance-orange: #b23c0a;
   --les-compliance-missed: #b71c1c;
   --les-compliance-skipped: #7e877c;
+  --les-finished-status: #646c63;
+  --les-medal-gold: #e0b00a;
+  --les-medal-silver: #a9b0b8;
+  --les-medal-bronze: #c5824a;
+  --les-on-medal: #2a2a2a;
+  /* Цвета данных: графики, зоны пульса, виды спорта, фазы сезона — те же HEX, что ChartColors в competra-android.
+     Линии и метки ≥ 3:1 к surface и bg, текстом их не пишем. На карте свои цвета: она светлая в обеих темах.
+     load, year, previous-year, azimuth-leg есть только в вебе. Проверка — `pnpm check:theme-contrast`. */
+  --les-chart-series-1: #108ef2;
+  --les-chart-series-2: #e91e63;
+  --les-chart-series-3: #449d48;
+  --les-chart-series-4: #c97800;
+  --les-chart-series-5: #9c27b0;
+  --les-chart-series-6: #0099ac;
+  --les-chart-series-7: #9a8700;
+  --les-chart-series-8: #795548;
+  --les-chart-series-9: #607d8b;
+  --les-chart-series-10: #3f51b5;
+  --les-chart-series-11: #699832;
+  --les-chart-series-12: #ff480f;
+  --les-chart-zone-0: #898c84;
+  --les-chart-zone-1: #778f9c;
+  --les-chart-zone-2: #1e88e5;
+  --les-chart-zone-3: #429d46;
+  --les-chart-zone-4: #d07400;
+  --les-chart-zone-5: #e53935;
+  --les-chart-sport-running: #e96107;
+  --les-chart-sport-cycling: #1971c2;
+  --les-chart-sport-skiing: #0c8599;
+  --les-chart-sport-orienteering: #2f9e44;
+  --les-chart-sport-strength: #9c36b5;
+  --les-chart-sport-walking: #5e9b0e;
+  --les-chart-sport-other: #848c94;
+  --les-chart-phase-base: #2f9e44;
+  --les-chart-phase-build: #cb7600;
+  --les-chart-phase-peak: #e03131;
+  --les-chart-phase-race: #9c36b5;
+  --les-chart-phase-recovery: #1c7ed6;
+  --les-chart-phase-transition: #848c94;
+  --les-chart-form-fitness: #1c7ed6;
+  --les-chart-form-fatigue: #e8590c;
+  --les-chart-form-freshness-positive: #2f9e44;
+  --les-chart-form-freshness-negative: #e03131;
+  --les-chart-form-high-fatigue: #e03131;
+  --les-chart-form-building: #2f9e44;
+  --les-chart-form-maintaining: #848c94;
+  --les-chart-form-fresh: #1c7ed6;
+  --les-chart-form-detraining: #bf7c00;
+  --les-chart-main-race: #e03131;
+  --les-chart-other-race: #848c94;
+  --les-chart-illness: #e03131;
+  --les-chart-time-limit: #e65100;
+  --les-chart-no-data: #8b8b8b;
+  --les-chart-load: #7048e8;
+  --les-chart-year: #1e88e5;
+  --les-chart-previous-year: #768e9b;
+  --les-chart-azimuth-leg: #2962ff;
+  --les-chart-corridor: #2e7c32;
 
   color-scheme: light dark;
 }
@@ -93,6 +158,61 @@
     --les-compliance-orange: #ff9e6b;
     --les-compliance-missed: #ff8a80;
     --les-compliance-skipped: #899389;
+    --les-finished-status: #97a097;
+    --les-medal-gold: #e0b00a;
+    --les-medal-silver: #a9b0b8;
+    --les-medal-bronze: #c5824a;
+    --les-on-medal: #2a2a2a;
+    --les-chart-series-1: #2196f3;
+    --les-chart-series-2: #eb3472;
+    --les-chart-series-3: #4caf50;
+    --les-chart-series-4: #ff9800;
+    --les-chart-series-5: #c34bd7;
+    --les-chart-series-6: #00bcd4;
+    --les-chart-series-7: #ffc107;
+    --les-chart-series-8: #a37564;
+    --les-chart-series-9: #658493;
+    --les-chart-series-10: #6b7acb;
+    --les-chart-series-11: #8bc34a;
+    --les-chart-series-12: #ff5722;
+    --les-chart-zone-0: #cfd8dc;
+    --les-chart-zone-1: #90a4ae;
+    --les-chart-zone-2: #1e88e5;
+    --les-chart-zone-3: #43a047;
+    --les-chart-zone-4: #fb8c00;
+    --les-chart-zone-5: #e64440;
+    --les-chart-sport-running: #f76707;
+    --les-chart-sport-cycling: #1d82df;
+    --les-chart-sport-skiing: #0d8ca1;
+    --les-chart-sport-orienteering: #2f9e44;
+    --les-chart-sport-strength: #b658cd;
+    --les-chart-sport-walking: #66a80f;
+    --les-chart-sport-other: #868e96;
+    --les-chart-phase-base: #2f9e44;
+    --les-chart-phase-build: #f08c00;
+    --les-chart-phase-peak: #e44848;
+    --les-chart-phase-race: #b658cd;
+    --les-chart-phase-recovery: #1d82dd;
+    --les-chart-phase-transition: #868e96;
+    --les-chart-form-fitness: #1d82dd;
+    --les-chart-form-fatigue: #e8590c;
+    --les-chart-form-freshness-positive: #2f9e44;
+    --les-chart-form-freshness-negative: #e44848;
+    --les-chart-form-high-fatigue: #e44848;
+    --les-chart-form-building: #2f9e44;
+    --les-chart-form-maintaining: #868e96;
+    --les-chart-form-fresh: #1d82dd;
+    --les-chart-form-detraining: #f59f00;
+    --les-chart-main-race: #e44848;
+    --les-chart-other-race: #868e96;
+    --les-chart-illness: #e44848;
+    --les-chart-time-limit: #e65100;
+    --les-chart-no-data: #9e9e9e;
+    --les-chart-load: #7751e9;
+    --les-chart-year: #1e88e5;
+    --les-chart-previous-year: #90a4ae;
+    --les-chart-azimuth-leg: #2962ff;
+    --les-chart-corridor: #42b348;
   }
 }
 

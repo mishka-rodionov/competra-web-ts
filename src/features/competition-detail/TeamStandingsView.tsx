@@ -79,7 +79,7 @@ export function TeamStandingsView({ competitionId, competitionStatus }: TeamStan
 
 function TeamRowHeader({ place, name, total, onClick }: { place?: number | null; name: string; total: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 py-2 text-left text-sm">
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 py-2 text-left text-sm tabular-nums">
       <span className="w-8 font-semibold text-fg">{place ?? '—'}</span>
       <span className="flex-1 text-fg">{name}</span>
       <span className="font-semibold text-fg">{total}</span>
@@ -109,7 +109,7 @@ function MemberRow({ member }: { member: TeamMemberResult }) {
             .filter(Boolean)
             .join(' · ')
   return (
-    <div className={`flex gap-2 pb-1 pl-10 text-sm ${member.counted ? 'text-fg' : 'text-on-surface-variant'}`}>
+    <div className={`flex gap-2 pb-1 pl-10 text-sm tabular-nums ${member.counted ? 'text-fg' : 'text-on-surface-variant'}`}>
       <span className="flex-1">
         {member.lastName} {member.firstName}
       </span>
@@ -125,7 +125,7 @@ function OverallTeamRow({ team }: { team: OverallTeam }) {
       <TeamRowHeader place={team.place} name={team.teamName} total={`${team.points} оч.`} onClick={() => setExpanded(!expanded)} />
       {expanded &&
         team.groups.map((group) => (
-          <div key={group.groupId} className="flex gap-2 pb-1 pl-10 text-sm text-fg">
+          <div key={group.groupId} className="flex gap-2 pb-1 pl-10 text-sm tabular-nums text-fg">
             <span className="flex-1">{group.groupTitle}</span>
             <span>
               {group.place} м. · {group.points} оч.

@@ -188,7 +188,10 @@ export function heartRateTrackColoring(
   return { chunks, byZones: zones != null, minBpm, maxBpm }
 }
 
-/** Цвета зон (индекс 0 — ниже первой зоны) — как в Android `heartRateZoneColor`. */
+/** Цвета зон в графиках и списках (индекс 0 — ниже первой зоны), свои для каждой темы. Для canvas — через `useChartColors`. */
+export const HEART_RATE_ZONE_CHART_COLORS = [0, 1, 2, 3, 4, 5].map((zone) => `var(--les-chart-zone-${zone})`)
+
+/** Цвета зон на карте (индекс 0 — ниже первой зоны): карта светлая в обеих темах — как в Android `MapColors`. */
 export const HEART_RATE_ZONE_COLORS = ['#CFD8DC', '#90A4AE', '#1E88E5', '#43A047', '#FB8C00', '#E53935']
 
 export const HEART_RATE_ZONE_LABELS = ['Ниже Z1', 'Z1 Восстановление', 'Z2 Аэробная', 'Z3 Темповая', 'Z4 Пороговая', 'Z5 Максимальная']

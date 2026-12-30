@@ -2,9 +2,9 @@ import type { RatingStanding } from '../../types/rating'
 import { startsCountLabel } from './labels'
 
 const RANK_BADGE_CLASS: Record<number, string> = {
-  1: 'bg-[#e0b00a] text-[#2a2a2a]',
-  2: 'bg-[#a9b0b8] text-[#2a2a2a]',
-  3: 'bg-[#c17a3e] text-[#2a2a2a]',
+  1: 'bg-medal-gold text-on-medal',
+  2: 'bg-medal-silver text-on-medal',
+  3: 'bg-medal-bronze text-on-medal',
 }
 
 interface RatingStandingRowProps {
@@ -27,7 +27,7 @@ export function RatingStandingRow({ standing, onClick, selectable, selected }: R
       className={`flex w-full items-center gap-3 rounded-lg border border-outline-variant p-3 text-left hover:bg-surface-variant/40 ${background}`}
     >
       {selectable && <input type="checkbox" checked={selected ?? false} readOnly tabIndex={-1} className="shrink-0" />}
-      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${badgeClass}`}>
+      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${badgeClass}`}>
         {isTopThree ? '🏆' : standing.rank}
       </div>
       <div className="flex-1">
@@ -38,7 +38,7 @@ export function RatingStandingRow({ standing, onClick, selectable, selected }: R
         </div>
       </div>
       <div className="flex flex-col items-end">
-        <span className="text-base font-semibold text-primary">{standing.totalPoints}</span>
+        <span className="text-base font-semibold tabular-nums text-primary">{standing.totalPoints}</span>
         <span className="text-xs text-on-surface-variant">очков</span>
       </div>
     </button>

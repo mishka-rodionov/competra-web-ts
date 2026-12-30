@@ -10,6 +10,7 @@ import { FRESHNESS_COLORS, FRESHNESS_LABELS, freshnessText } from '../features/d
 import { usePlannedSessions, useSeasons, useWorkouts } from '../features/diary/hooks'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
+import { useChartColors, withAlpha } from '../lib/chartColors'
 import '../lib/chartSetup'
 import { addDays, today, type LocalDate } from '../lib/diaryStats'
 import { defaultSeason } from '../lib/seasonPlan'
@@ -27,8 +28,6 @@ import {
 Chart.register(BarElement)
 
 type Range = 'days90' | 'season'
-const CTL_COLOR = '#1C7ED6'
-const ATL_COLOR = '#E8590C'
 
 function dayTitle(date: LocalDate): string {
   return new Date(`${date}T12:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
@@ -41,6 +40,7 @@ function dayTitle(date: LocalDate): string {
 export function DiaryFormPage() {
   const navigate = useNavigate()
   const isLoggedIn = useIsLoggedIn()
+  const color = useChartColors()
   const { data: workouts, isLoading, isError, error } = useWorkouts()
   const { data: plan } = usePlannedSessions()
   const [range, setRange] = useState<Range>('days90')
@@ -89,6 +89,10 @@ export function DiaryFormPage() {
   const all: FormDay[] = [...view.series, ...view.ahead]
   const raceDays = new Set((plan ?? []).filter((p) => p.workoutType === 'RACE').map((p) => p.plannedDate))
   const labels = all.map((d) => d.date)
+  const fitnessColor = color('var(--les-chart-form-fitness)')
+  const fatigueColor = color('var(--les-chart-form-fatigue)')
+  const freshColor = color('var(--les-chart-form-freshness-positive)')
+  const tiredColor = color('var(--les-chart-form-freshness-negative)')
   const data = {
     labels,
     datasets: [
@@ -96,8 +100,8 @@ export function DiaryFormPage() {
         type: 'line' as const,
         label: 'Фитнес (CTL)',
         data: all.map((d) => d.ctl),
-        borderColor: CTL_COLOR,
-        backgroundColor: CTL_COLOR,
+        borderColor: fitnessColor,
+        backgroundColor: fitnessColor,
         borderWidth: 3,
         pointRadius: 0,
         segment: { borderDash: (ctx: { p1DataIndex: number }) => (all[ctx.p1DataIndex]?.isForecast ? [6, 4] : undefined) },
@@ -107,8 +111,8 @@ export function DiaryFormPage() {
         type: 'line' as const,
         label: 'Усталость (ATL)',
         data: all.map((d) => d.atl),
-        borderColor: ATL_COLOR,
-        backgroundColor: ATL_COLOR,
+        borderColor: fatigueColor,
+        backgroundColor: fatigueColor,
         borderWidth: 1.5,
         pointRadius: 0,
         segment: { borderDash: (ctx: { p1DataIndex: number }) => (all[ctx.p1DataIndex]?.isForecast ? [6, 4] : undefined) },
@@ -119,7 +123,7 @@ export function DiaryFormPage() {
         label: 'Свежесть (TSB)',
         data: all.map((d) => d.tsb),
         backgroundColor: all.map((d) =>
-          d.tsb >= 0 ? (d.isForecast ? '#2F9E4455' : '#2F9E44CC') : d.isForecast ? '#E0313155' : '#E03131CC',
+          withAlpha(d.tsb >= 0 ? freshColor : tiredColor, d.isForecast ? 0.33 : 0.8),
         ),
         yAxisID: 'y1',
       },
@@ -151,7 +155,7 @@ export function DiaryFormPage() {
             .filter(([date]) => raceDays.has(date))
             .map(([date, i]) => [
               `race-${date}`,
-              { type: 'line', xMin: i, xMax: i, borderColor: '#E03131', borderWidth: 2, label: { display: true, content: '⚑', position: 'start' } },
+              { type: 'line', xMin: i, xMax: i, borderColor: color('var(--les-chart-main-race)'), borderWidth: 2, label: { display: true, content: '⚑', position: 'start' } },
             ]),
         ),
       },

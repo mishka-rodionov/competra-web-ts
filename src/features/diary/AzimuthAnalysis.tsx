@@ -4,6 +4,7 @@ import { Line } from 'react-chartjs-2'
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import { MapInvalidateSize } from '../../components/MapInvalidateSize'
 import { RotatedImageOverlay } from '../../components/RotatedImageOverlay'
+import { useChartColors, withAlpha } from '../../lib/chartColors'
 import '../../lib/chartSetup'
 import {
   AzimuthDefaults,
@@ -310,6 +311,7 @@ function AzimuthMap({
 
 /** Профиль перегона: d (вверх — справа) от s, полоса коридора ±W, вертикаль — перпендикуляр через КП. */
 function ProfileChart({ profile, corridor }: { profile: LegProfile; corridor: number }) {
+  const color = useChartColors()
   const { data, options } = useMemo(() => {
     const leg = profile.points.filter((p) => !p.isSearch).map((p) => ({ x: p.progressMeters, y: p.deviationMeters }))
     const lastLeg = leg[leg.length - 1]
@@ -318,8 +320,8 @@ function ProfileChart({ profile, corridor }: { profile: LegProfile; corridor: nu
     return {
       data: {
         datasets: [
-          { label: 'Перегон', data: leg, borderColor: '#2962FF', borderWidth: 2, pointRadius: 0 },
-          { label: 'Поиск КП', data: lastLeg ? [lastLeg, ...search] : search, borderColor: '#9E9E9E', borderWidth: 1.5, pointRadius: 0 },
+          { label: 'Перегон', data: leg, borderColor: color('var(--les-chart-azimuth-leg)'), borderWidth: 2, pointRadius: 0 },
+          { label: 'Поиск КП', data: lastLeg ? [lastLeg, ...search] : search, borderColor: color('var(--les-chart-no-data)'), borderWidth: 1.5, pointRadius: 0 },
         ],
       },
       options: {
@@ -345,7 +347,7 @@ function ProfileChart({ profile, corridor }: { profile: LegProfile; corridor: nu
                 type: 'box' as const,
                 yMin: -corridor,
                 yMax: corridor,
-                backgroundColor: '#2E7D321F',
+                backgroundColor: withAlpha(color('var(--les-chart-corridor)'), 0.12),
                 borderWidth: 0,
                 drawTime: 'beforeDatasetsDraw' as const,
               },
@@ -353,7 +355,7 @@ function ProfileChart({ profile, corridor }: { profile: LegProfile; corridor: nu
                 type: 'line' as const,
                 xMin: profile.lengthMeters,
                 xMax: profile.lengthMeters,
-                borderColor: '#757575',
+                borderColor: color('var(--les-on-surface-variant)'),
                 borderWidth: 1,
                 borderDash: [6, 4],
               },
@@ -363,7 +365,7 @@ function ProfileChart({ profile, corridor }: { profile: LegProfile; corridor: nu
         },
       },
     }
-  }, [profile, corridor])
+  }, [profile, corridor, color])
 
   if (profile.points.length < 2) return null
   return (

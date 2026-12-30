@@ -101,20 +101,20 @@ export function sportTypeShortLabel(sportType: string): string {
 
 /**
  * Цвет вида спорта — метки календаря, столбики «Статистики», список «По видам спорта».
- * Те же цвета на Android (`SportTypeUi.kt`, `SportType.color()`).
+ * CSS-переменные из `src/index.css`, те же цвета на Android (`ChartColors.sports`). Для canvas — через `useChartColors`.
  */
 export const SPORT_COLORS: Record<string, string> = {
-  RUNNING: '#F76707',
-  CYCLING: '#1971C2',
-  SKIING: '#0C8599',
-  ORIENTEERING: '#2F9E44',
-  STRENGTH: '#9C36B5',
-  WALKING_HIKING: '#66A80F',
-  OTHER: '#868E96',
+  RUNNING: 'var(--les-chart-sport-running)',
+  CYCLING: 'var(--les-chart-sport-cycling)',
+  SKIING: 'var(--les-chart-sport-skiing)',
+  ORIENTEERING: 'var(--les-chart-sport-orienteering)',
+  STRENGTH: 'var(--les-chart-sport-strength)',
+  WALKING_HIKING: 'var(--les-chart-sport-walking)',
+  OTHER: 'var(--les-chart-sport-other)',
 }
 
 export function sportColor(sportType: string): string {
-  return SPORT_COLORS[sportType] ?? '#868E96'
+  return SPORT_COLORS[sportType] ?? SPORT_COLORS.OTHER
 }
 
 /** Короткая подпись приложения-источника рядом с видом спорта: «Garmin», «Polar», «Samsung Health» (как на Android). */

@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import { Line } from 'react-chartjs-2'
+import { useChartColors, withAlpha } from '../../lib/chartColors'
 import '../../lib/chartSetup'
 import { formatTime } from '../../lib/dateUtils'
 import {
-  HEART_RATE_ZONE_COLORS,
+  HEART_RATE_ZONE_CHART_COLORS,
   HEART_RATE_ZONE_LABELS,
   MAX_SAMPLE_GAP_SEC,
   ZONE_COUNT,
@@ -23,9 +24,9 @@ export function HeartRateZonesList({ zones }: { zones: HeartRateZones }) {
     <ul className="flex flex-col gap-1">
       {[1, 2, 3, 4, 5].map((zone) => (
         <li key={zone} className="flex items-center gap-2 text-sm text-fg">
-          <span className="inline-block h-3 w-3 rounded-sm" style={{ backgroundColor: HEART_RATE_ZONE_COLORS[zone] }} />
+          <span className="inline-block h-3 w-3 rounded-sm" style={{ backgroundColor: HEART_RATE_ZONE_CHART_COLORS[zone] }} />
           <span className="flex-1">{HEART_RATE_ZONE_LABELS[zone]}</span>
-          <span>{zoneRange(zones, zone)} уд/мин</span>
+          <span className="tabular-nums">{zoneRange(zones, zone)} уд/мин</span>
         </li>
       ))}
     </ul>
@@ -34,6 +35,7 @@ export function HeartRateZonesList({ zones }: { zones: HeartRateZones }) {
 
 /** График пульса по времени (минуты от начала); при зонах — цветные полосы зон. Разрывы дольше 5 с не соединяются. */
 export function HeartRateChart({ samples, zones }: { samples: HeartRateSample[]; zones: HeartRateZones | null }) {
+  const color = useChartColors()
   const { data, options } = useMemo(() => {
     const t0 = samples[0]?.timestampMs ?? 0
     const points: { x: number; y: number }[] = []
@@ -53,7 +55,7 @@ export function HeartRateChart({ samples, zones }: { samples: HeartRateSample[];
           type: 'box',
           yMin: zones.bounds[zone - 1],
           yMax: zone === ZONE_COUNT ? yMax : zones.bounds[zone],
-          backgroundColor: `${HEART_RATE_ZONE_COLORS[zone]}2E`,
+          backgroundColor: withAlpha(color(HEART_RATE_ZONE_CHART_COLORS[zone]), 0.18),
           borderWidth: 0,
           drawTime: 'beforeDatasetsDraw',
         }
@@ -65,7 +67,7 @@ export function HeartRateChart({ samples, zones }: { samples: HeartRateSample[];
           {
             label: 'Пульс',
             data: points,
-            borderColor: '#212121',
+            borderColor: color('var(--les-fg)'),
             borderWidth: 1.5,
             pointRadius: 0,
             spanGaps: false,
@@ -98,7 +100,7 @@ export function HeartRateChart({ samples, zones }: { samples: HeartRateSample[];
         },
       },
     }
-  }, [samples, zones])
+  }, [samples, zones, color])
 
   if (samples.length < 2) return null
   return (
@@ -132,12 +134,12 @@ export function TimeInZones({ secondsByZone, zones }: { secondsByZone: number[];
                 {HEART_RATE_ZONE_LABELS[zone]}
                 {zones ? ` · ${zoneRange(zones, zone)}` : ''}
               </span>
-              <span>
+              <span className="tabular-nums">
                 {formatZoneDuration(seconds)} · {percent} %
               </span>
             </div>
             <div className="h-2.5 w-full rounded-full bg-surface-variant">
-              <div className="h-full rounded-full" style={{ width: `${(seconds / total) * 100}%`, backgroundColor: HEART_RATE_ZONE_COLORS[zone] }} />
+              <div className="h-full rounded-full" style={{ width: `${(seconds / total) * 100}%`, backgroundColor: HEART_RATE_ZONE_CHART_COLORS[zone] }} />
             </div>
           </div>
         )

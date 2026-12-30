@@ -5,19 +5,20 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { useCompetitionDetail, useDistances, useParticipants, useResults } from '../features/competition-detail/hooks'
+import { useChartColors, withAlpha } from '../lib/chartColors'
 import '../lib/chartSetup'
 import { raceGraphColor } from '../lib/chartSetup'
 import { formatTime } from '../lib/dateUtils'
 import { buildScoreGraphData, sortedForResults } from '../lib/splitsTable'
 
 const DEFAULT_VISIBLE_COUNT = 10
-const TIME_LIMIT_COLOR = '#E65100'
 
 export function ScoreGraphPage() {
   const { id, groupId } = useParams<{ id: string; groupId: string }>()
   const competitionId = id!
   const numericGroupId = Number(groupId)
   const navigate = useNavigate()
+  const themeColor = useChartColors()
   const chartRef = useRef<ChartJS<'line'>>(null)
 
   const { data: detail, isLoading: detailLoading, isError, error } = useCompetitionDetail(competitionId)
@@ -68,12 +69,12 @@ export function ScoreGraphPage() {
   const chartData = {
     datasets: data.series.map((series) => {
       const originalIndex = data.series.indexOf(series)
-      const color = raceGraphColor(originalIndex)
+      const color = themeColor(raceGraphColor(originalIndex))
       const isDimmed = highlightedId != null && highlightedId !== series.participant.id
       return {
         label: `${series.participant.lastName} ${series.participant.firstName}`.trim(),
         data: series.points.map((p) => ({ x: p.elapsedSeconds, y: p.cumulativeScore })),
-        borderColor: isDimmed ? `${color}40` : color,
+        borderColor: isDimmed ? withAlpha(color, 0.25) : color,
         backgroundColor: color,
         pointRadius: 2,
         borderWidth: isDimmed ? 2 : 3,
@@ -123,10 +124,10 @@ export function ScoreGraphPage() {
                             type: 'line',
                             xMin: data.timeLimitSeconds,
                             xMax: data.timeLimitSeconds,
-                            borderColor: TIME_LIMIT_COLOR,
+                            borderColor: themeColor('var(--les-chart-time-limit)'),
                             borderWidth: 1.5,
                             borderDash: [6, 4],
-                            label: { display: true, content: 'лимит', position: 'start', color: TIME_LIMIT_COLOR, backgroundColor: 'transparent' },
+                            label: { display: true, content: 'лимит', position: 'start', color: themeColor('var(--les-chart-time-limit)'), backgroundColor: 'transparent' },
                           },
                         },
                       }

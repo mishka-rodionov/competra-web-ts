@@ -17,6 +17,7 @@ import { sportColor, sportTypeShortLabel } from '../features/diary/labels'
 import { useUserProfile } from '../features/profile/hooks'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
+import { useChartColors } from '../lib/chartColors'
 import '../lib/chartSetup'
 import {
   SPORT_ORDER,
@@ -465,6 +466,7 @@ function VolumeChart({
   metric: Metric
   planned: LoadBucket[]
 }) {
+  const color = useChartColors()
   const { data, options } = useMemo(() => {
     const labels = bucketLabels(
       buckets.map((b) => b.range),
@@ -484,7 +486,7 @@ function VolumeChart({
           ...sports.map((s): ChartDataset<'bar', number[]> => ({
             label: sportTypeShortLabel(s),
             data: buckets.map((b) => axisValue(b.bySport[s] ? metricValue(b.bySport[s], metric) : 0, metric)),
-            backgroundColor: sportColor(s),
+            backgroundColor: color(sportColor(s)),
             borderRadius: 3,
             stack: 'volume',
             // Факт и план — в одном месте категории: контур плана накрывает столбик факта.
@@ -496,7 +498,7 @@ function VolumeChart({
                   label: 'План',
                   data: planValues.map((v) => axisValue(v, metric)),
                   backgroundColor: 'transparent',
-                  borderColor: '#495057',
+                  borderColor: color('var(--les-on-surface-variant)'),
                   borderWidth: 1.5,
                   borderRadius: 3,
                   // Своя стопка: контур плана начинается с нуля и рисуется поверх факта.
@@ -537,7 +539,7 @@ function VolumeChart({
         },
       },
     }
-  }, [buckets, periodType, metric, planned])
+  }, [buckets, periodType, metric, planned, color])
   return (
     <div className="h-56">
       <Bar data={data} options={options} />
@@ -547,6 +549,7 @@ function VolumeChart({
 
 /** Столбики нагрузки sRPE по тем же корзинам, что и объём. */
 function LoadChart({ buckets, periodType }: { buckets: LoadBucket[]; periodType: DiaryPeriodType }) {
+  const color = useChartColors()
   const { data, options } = useMemo(
     () => ({
       data: {
@@ -558,7 +561,7 @@ function LoadChart({ buckets, periodType }: { buckets: LoadBucket[]; periodType:
           {
             label: 'sRPE',
             data: buckets.map((b) => b.load.sessionRpe),
-            backgroundColor: '#7048E8',
+            backgroundColor: color('var(--les-chart-load)'),
             borderRadius: 3,
           },
         ],
@@ -590,7 +593,7 @@ function LoadChart({ buckets, periodType }: { buckets: LoadBucket[]; periodType:
         },
       },
     }),
-    [buckets, periodType],
+    [buckets, periodType, color],
   )
   return (
     <div className="h-44">
@@ -613,6 +616,7 @@ function CumulativeChart({
   year: number
   metric: Metric
 }) {
+  const color = useChartColors()
   const { data, options } = useMemo(() => {
     const toPoints = (values: number[]) => values.map((v, i) => ({ x: i + 1, y: axisValue(v, metric) }))
     const shown = current.slice(0, shownDays)
@@ -622,14 +626,14 @@ function CumulativeChart({
           {
             label: `${year} · ${formatMetric(shown[shown.length - 1] ?? 0, metric)}`,
             data: toPoints(shown),
-            borderColor: '#1E88E5',
+            borderColor: color('var(--les-chart-year)'),
             borderWidth: 2.5,
             pointRadius: 0,
           },
           {
             label: `${year - 1} · ${formatMetric(previous[previous.length - 1] ?? 0, metric)}`,
             data: toPoints(previous),
-            borderColor: '#90A4AE',
+            borderColor: color('var(--les-chart-previous-year)'),
             borderWidth: 1.5,
             borderDash: [6, 6],
             pointRadius: 0,
@@ -648,7 +652,7 @@ function CumulativeChart({
         },
       },
     }
-  }, [current, previous, shownDays, year, metric])
+  }, [current, previous, shownDays, year, metric, color])
   return (
     <div className="h-56">
       <Line data={data} options={options} />

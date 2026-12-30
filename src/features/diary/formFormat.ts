@@ -18,11 +18,11 @@ export const FRESHNESS_SHORT: Record<FreshnessZone, string> = {
 }
 
 export const FRESHNESS_COLORS: Record<FreshnessZone, string> = {
-  HIGH_FATIGUE: '#E03131',
-  BUILDING: '#2F9E44',
-  MAINTAINING: '#868E96',
-  FRESH: '#1C7ED6',
-  DETRAINING: '#F59F00',
+  HIGH_FATIGUE: 'var(--les-chart-form-high-fatigue)',
+  BUILDING: 'var(--les-chart-form-building)',
+  MAINTAINING: 'var(--les-chart-form-maintaining)',
+  FRESH: 'var(--les-chart-form-fresh)',
+  DETRAINING: 'var(--les-chart-form-detraining)',
 }
 
 /** «−12 %», «+18 %»; null — фитнеса ещё нет. */

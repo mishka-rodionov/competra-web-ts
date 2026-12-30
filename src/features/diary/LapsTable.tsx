@@ -19,7 +19,7 @@ export function LapsTable({ laps, sportType }: { laps: WorkoutLap[]; sportType: 
   return (
     <div className="mt-2 flex flex-col gap-2 rounded-lg border border-outline-variant bg-surface p-4">
       <h2 className="text-base font-medium text-fg">Круги</h2>
-      <table className="w-full text-sm">
+      <table className="w-full text-sm tabular-nums">
         <thead className="text-on-surface-variant">
           <tr>
             <th className="text-left font-normal">№</th>

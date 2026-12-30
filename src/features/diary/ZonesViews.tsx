@@ -17,7 +17,7 @@ import {
   type BandComparison,
   type ZoneTargetComparison,
 } from '../../lib/diaryZones'
-import { HEART_RATE_ZONE_COLORS, HEART_RATE_ZONE_LABELS } from '../../lib/heartRate'
+import { HEART_RATE_ZONE_CHART_COLORS, HEART_RATE_ZONE_LABELS } from '../../lib/heartRate'
 import { complianceColor } from './complianceFormat'
 
 /**
@@ -66,7 +66,7 @@ export function ManualZonesInput({
         const zone = index + 1
         return (
           <label key={zone} className="flex items-center gap-2">
-            <span className="inline-block h-8 w-1.5 rounded-sm" style={{ backgroundColor: HEART_RATE_ZONE_COLORS[zone] }} />
+            <span className="inline-block h-8 w-1.5 rounded-sm" style={{ backgroundColor: HEART_RATE_ZONE_CHART_COLORS[zone] }} />
             <span className="flex-1 text-sm text-fg">{HEART_RATE_ZONE_LABELS[zone]}</span>
             <input
               type="text"

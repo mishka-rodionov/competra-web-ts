@@ -243,13 +243,13 @@ export function DiarySeasonPage() {
                       <line x1={x + 1} x2={x + WEEK_PX - 1} y1={y(target)} y2={y(target)} stroke="currentColor" strokeWidth={2} />
                     )}
                     {w.block && (
-                      <rect x={x} y={CHART_H - 16} width={WEEK_PX} height={8} fill={PHASE_COLORS[w.block.phase] ?? '#868E96'}>
+                      <rect x={x} y={CHART_H - 16} width={WEEK_PX} height={8} fill={PHASE_COLORS[w.block.phase] ?? PHASE_COLORS.TRANSITION}>
                         <title>{w.block.title ?? PHASE_LABELS[w.block.phase]}</title>
                       </rect>
                     )}
                     {w.races.map((r, k) => {
                       const size = r.racePriority === 'A' ? 12 : r.racePriority === 'C' ? 6 : 9
-                      const color = r.racePriority === 'A' ? '#E03131' : '#868E96'
+                      const color = r.racePriority === 'A' ? 'var(--les-chart-main-race)' : 'var(--les-chart-other-race)'
                       return (
                         <g key={r.id}>
                           <line x1={x + WEEK_PX / 2 + k * 3} x2={x + WEEK_PX / 2 + k * 3} y1={4} y2={18} stroke={color} strokeWidth={2} />
@@ -259,16 +259,16 @@ export function DiarySeasonPage() {
                         </g>
                       )
                     })}
-                    {w.illnessSkips >= 3 && <circle cx={x + WEEK_PX / 2} cy={CHART_H - 3} r={3} fill="#E03131" />}
+                    {w.illnessSkips >= 3 && <circle cx={x + WEEK_PX / 2} cy={CHART_H - 3} r={3} fill="var(--les-chart-illness)" />}
                     {w.monday === mondayOf(todayDate) && (
-                      <line x1={x} x2={x} y1={20} y2={20 + barH} stroke="var(--color-primary, #1C7ED6)" strokeWidth={1.5} />
+                      <line x1={x} x2={x} y1={20} y2={20 + barH} stroke="var(--color-primary)" strokeWidth={1.5} />
                     )}
                   </g>
                 )
               })}
               <polyline
                 fill="none"
-                stroke="#1C7ED6"
+                stroke="var(--les-chart-form-fitness)"
                 strokeWidth={2.5}
                 points={weeks
                   .map((w, i) => (w.ctl == null ? null : `${i * WEEK_PX + WEEK_PX / 2},${20 + barH - (w.ctl / maxCtl) * barH}`))
@@ -333,7 +333,7 @@ export function DiarySeasonPage() {
                   onClick={() => setEditing({ block: b, start: b.startDate })}
                   className="flex items-stretch gap-3 text-left"
                 >
-                  <span className="w-1.5 rounded" style={{ background: PHASE_COLORS[b.phase] ?? '#868E96' }} />
+                  <span className="w-1.5 rounded" style={{ background: PHASE_COLORS[b.phase] ?? PHASE_COLORS.TRANSITION }} />
                   <span className="flex flex-col gap-0.5">
                     <span className="font-medium">{b.title ?? PHASE_LABELS[b.phase] ?? 'Другое'}</span>
                     <span className="text-sm text-on-surface-variant">
