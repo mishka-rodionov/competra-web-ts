@@ -2,8 +2,8 @@ import { groupGenderRestriction } from '../../lib/groupEligibility'
 
 export const SPORT_TYPES: [string, string][] = [
   ['Orienteering', 'Ориентирование'],
-  ['CrossCountrySki', 'Лыжное ориентирование'],
-  ['TrailRunning', 'Трейловый бег'],
+  ['CrossCountrySki', 'Лыжные гонки'],
+  ['TrailRunning', 'Трейлраннинг'],
 ]
 
 export const STATUSES: [string, string][] = [
