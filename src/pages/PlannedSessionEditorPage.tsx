@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { plannedSessionRepository } from '../api/plannedSessionRepository'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
+import { BackButton } from '../components/BackButton'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { LabeledSelect } from '../components/LabeledSelect'
 import { Loading } from '../components/Loading'
@@ -184,10 +185,8 @@ export function PlannedSessionEditorPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-        <button type="button" onClick={() => navigate(-1)} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1">
+        <BackButton onClick={() => navigate(-1)} />
         <h1 className="text-lg font-medium">
           {sessionId == null ? 'Запланировать тренировку' : 'Плановая тренировка'}
         </h1>

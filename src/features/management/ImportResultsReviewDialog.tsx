@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { resultRepository } from '../../api/resultRepository'
+import { BackButton } from '../../components/BackButton'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { formatTime } from '../../lib/dateUtils'
 import { competitionCourseFormat, effectiveFormat, formatRanksByScore } from '../../lib/courseFormat'
@@ -132,10 +133,8 @@ export function ImportResultsReviewDialog({ competition, participants, currentRe
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-bg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-        <button type="button" onClick={onDismiss} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1">
+        <BackButton onClick={onDismiss} />
         <h1 className="truncate text-lg font-medium">Импорт результатов: {competition.competition.title}</h1>
       </header>
 

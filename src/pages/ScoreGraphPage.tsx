@@ -2,6 +2,7 @@ import type { Chart as ChartJS } from 'chart.js'
 import { useMemo, useRef, useState } from 'react'
 import { Line } from 'react-chartjs-2'
 import { useNavigate, useParams } from 'react-router-dom'
+import { CompetitionPageHeader } from '../components/CompetitionPageHeader'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { useCompetitionDetail, useDistances, useParticipants, useResults } from '../features/competition-detail/hooks'
@@ -55,7 +56,7 @@ export function ScoreGraphPage() {
   if (!data || data.series.length === 0) {
     return (
       <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-        <Header groupTitle={group?.title} onBack={() => navigate(-1)} />
+        <CompetitionPageHeader title={`График: ${group?.title ?? ''}`} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
         <p className="p-4 text-on-surface-variant">Нет финишировавших участников для графика</p>
       </div>
     )
@@ -85,7 +86,7 @@ export function ScoreGraphPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <Header groupTitle={group?.title} onBack={() => navigate(-1)} />
+      <CompetitionPageHeader title={`График: ${group?.title ?? ''}`} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
       <div className="flex flex-col gap-2 p-4">
         <div className="flex justify-end">
           <button type="button" onClick={() => chartRef.current?.resetZoom()} className="rounded-md border border-outline px-3 py-1 text-xs text-fg">
@@ -180,16 +181,5 @@ export function ScoreGraphPage() {
         })}
       </div>
     </div>
-  )
-}
-
-function Header({ groupTitle, onBack }: { groupTitle: string | undefined; onBack: () => void }) {
-  return (
-    <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-      <button type="button" onClick={onBack} aria-label="Назад" className="px-2 text-xl">
-        ←
-      </button>
-      <h1 className="text-lg font-medium">График: {groupTitle ?? ''}</h1>
-    </header>
   )
 }

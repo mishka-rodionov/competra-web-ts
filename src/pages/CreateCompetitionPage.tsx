@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { runRepository } from '../api/runRepository'
+import { BackButton } from '../components/BackButton'
 import { labyrinthRequestFields } from '../features/management/labyrinthRequest'
 import { defaultLabyrinthRuns } from '../lib/runTotals'
 import { DISCIPLINE_LABYRINTH, LABYRINTH_DEFAULT_RUNS } from '../types/runs'
@@ -487,10 +488,8 @@ export function CreateCompetitionPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-        <button type="button" onClick={goBack} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1">
+        <BackButton onClick={goBack} />
         <h1 className="truncate text-lg font-medium">
           {isPastEvent ? 'Прошедшее' : 'Создать'} · {STEP_TITLES[step]} ({step + 1}/5)
         </h1>

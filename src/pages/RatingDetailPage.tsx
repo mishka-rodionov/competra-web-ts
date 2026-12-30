@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ratingRepository } from '../api/ratingRepository'
+import { BackButton } from '../components/BackButton'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
@@ -85,10 +86,8 @@ export function RatingDetailPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-4xl flex-col bg-bg text-fg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-        <button type="button" onClick={() => navigate(-1)} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1">
+        <BackButton onClick={() => navigate(-1)} />
         <h1 className="flex-1 truncate text-lg font-medium">{rating.name}</h1>
         {isAdmin && (
           <div className="flex shrink-0 gap-2">

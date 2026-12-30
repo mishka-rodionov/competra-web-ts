@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { liveTrackRepository } from '../api/liveTrackRepository'
 import { resultRepository } from '../api/resultRepository'
+import { BackButton } from '../components/BackButton'
 import { LiveTrackMapView, type MapFocus } from '../components/LiveTrackMapView'
 import { Loading } from '../components/Loading'
-import { useDistances } from '../features/competition-detail/hooks'
+import { useCompetitionDetail, useDistances } from '../features/competition-detail/hooks'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
 import { LiveTrackAccumulator, isActive, mergedByParticipant, isStale, type ViewerTrack } from '../lib/liveTrackAccumulator'
@@ -246,6 +247,7 @@ export function LiveTrackMapPage() {
   const competitionId = id!
   const distanceId = Number(distanceIdParam)
 
+  const { data: competition } = useCompetitionDetail(competitionId)
   const { data: distances } = useDistances(competitionId)
   const distance = distances?.find((d) => d.id === distanceId)
   const corners = distance ? distanceMapCorners(distance) : null
@@ -369,12 +371,11 @@ export function LiveTrackMapPage() {
 
   return (
     <div className="live-track-layout h-dvh bg-bg text-fg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3 [grid-area:header]">
-        <button type="button" onClick={() => navigate(-1)} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1 [grid-area:header]">
+        <BackButton onClick={() => navigate(-1)} />
         <div className="min-w-0">
           <h1 className="truncate text-lg font-medium">{distance?.name ?? 'Онлайн-треки'}</h1>
+          {competition && <p className="truncate text-sm text-on-surface-variant">{competition.title}</p>}
           <p className="text-sm text-on-surface-variant">
             {!loaded
               ? 'Загрузка…'

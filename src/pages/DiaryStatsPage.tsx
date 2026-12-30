@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Bar, Line } from 'react-chartjs-2'
 import { Link, useNavigate } from 'react-router-dom'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
+import { BackButton } from '../components/BackButton'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { AuthFlow } from '../features/auth/AuthFlow'
@@ -135,10 +136,8 @@ export function DiaryStatsPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-        <button type="button" onClick={() => navigate('/diary')} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1">
+        <BackButton onClick={() => navigate('/diary')} />
         <h1 className="flex-1 text-lg font-medium">Статистика</h1>
         <Link to="/diary/form" className="px-2 text-sm text-primary">
           Форма

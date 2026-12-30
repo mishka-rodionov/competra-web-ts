@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
+import { CompetitionPageHeader } from '../components/CompetitionPageHeader'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { useCompetitionDetail, useDistances, useParticipants, useResults } from '../features/competition-detail/hooks'
@@ -30,12 +31,7 @@ export function ParticipantSplitsPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-        <button type="button" onClick={() => navigate(-1)} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
-        <h1 className="text-lg font-medium">Сплиты участника</h1>
-      </header>
+      <CompetitionPageHeader title="Сплиты участника" competitionTitle={detail?.title} onBack={() => navigate(-1)} />
 
       {isLoading ? (
         <Loading />

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { clubRepository } from '../api/clubRepository'
 import { teamRepository } from '../api/teamRepository'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
+import { BackButton } from '../components/BackButton'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { TabBar } from '../components/TabBar'
@@ -133,10 +134,8 @@ export function ClubDetailPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <header className="flex items-center gap-2 border-b border-outline-variant px-2 py-3">
-        <button type="button" onClick={() => navigate('/clubs')} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1">
+        <BackButton onClick={() => navigate('/clubs')} />
         <h1 className="truncate text-lg font-medium">{club?.name ?? 'Клуб'}</h1>
       </header>
 

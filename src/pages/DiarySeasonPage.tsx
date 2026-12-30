@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { seasonRepository } from '../api/seasonRepository'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
+import { BackButton } from '../components/BackButton'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { AuthFlow } from '../features/auth/AuthFlow'
@@ -155,10 +156,8 @@ export function DiarySeasonPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-5xl flex-col gap-4 bg-bg p-4 text-fg">
-      <header className="flex items-center gap-2">
-        <button type="button" onClick={() => navigate(-1)} aria-label="Назад" className="px-2 text-xl">
-          ←
-        </button>
+      <header className="flex items-center gap-1">
+        <BackButton onClick={() => navigate(-1)} />
         <h1 className="flex-1 text-lg font-medium">Сезон</h1>
         <button type="button" onClick={newSeason} className="rounded-md border border-outline px-3 py-1.5 text-sm">
           Новый сезон
