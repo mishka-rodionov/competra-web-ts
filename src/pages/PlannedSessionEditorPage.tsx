@@ -8,12 +8,14 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { LabeledSelect } from '../components/LabeledSelect'
 import { Loading } from '../components/Loading'
 import { TextInput } from '../components/TextInput'
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { usePlannedSessions, useTrainingCourses } from '../features/diary/hooks'
 import { SPORT_TYPE_OPTIONS, WORKOUT_TYPE_OPTIONS, hasDistance, rpeLabel } from '../features/diary/labels'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
 import { today } from '../lib/diaryStats'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 import type { PlannedSession } from '../types/plannedSession'
 
 type IntensityKind = 'NONE' | 'HEART_RATE_ZONE' | 'RPE'
@@ -93,10 +95,14 @@ export function PlannedSessionEditorPage() {
       racePriority: 'B',
     }
   })
+  // С чем сравнивать правки: форма при открытии. Подставленный день правкой не считается.
+  const [savedForm, setSavedForm] = useState(form)
+  const guard = useLeaveGuard(isLoggedIn && JSON.stringify(form) !== JSON.stringify(savedForm))
   const [loadedId, setLoadedId] = useState<number | null>(null)
   if (existing && existing.id !== loadedId) {
     setLoadedId(existing.id)
     setForm(formFromSession(existing))
+    setSavedForm(formFromSession(existing))
   }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -109,7 +115,8 @@ export function PlannedSessionEditorPage() {
     setForm((prev) => ({ ...prev, ...p }))
   }
 
-  async function handleSave() {
+  /** true — сохранено. Куда уйти дальше, решает вызывающий. */
+  async function save(): Promise<boolean> {
     const minutes = form.durationMinutes.trim() ? Number(form.durationMinutes) : null
     const km = form.distanceKm.trim() ? Number(form.distanceKm.replace(',', '.')) : null
     if (
@@ -117,7 +124,7 @@ export function PlannedSessionEditorPage() {
       (km != null && !(km > 0 && km <= 1000))
     ) {
       setError('Проверьте длительность (1–1440 мин) и дистанцию (до 1000 км)')
-      return
+      return false
     }
     const isAzimuth = form.isAzimuth && form.sportType === 'ORIENTEERING'
     const intensity = form.intensityKind !== 'NONE' && form.intensityValue != null
@@ -153,11 +160,23 @@ export function PlannedSessionEditorPage() {
         ),
       )
       await queryClient.invalidateQueries({ queryKey: ['planned-sessions'] })
-      navigate('/diary')
-    } else {
-      setError(result.message)
-      setSaving(false)
+      return true
     }
+    setError(result.message)
+    setSaving(false)
+    return false
+  }
+
+  async function handleSave() {
+    if (!(await save())) return
+    guard.allowLeave()
+    navigate('/diary')
+  }
+
+  async function handleSaveAndLeave() {
+    const saved = await save()
+    if (saved) guard.leave()
+    return saved
   }
 
   async function handleDelete() {
@@ -166,6 +185,7 @@ export function PlannedSessionEditorPage() {
     if (result.kind === 'success') {
       await queryClient.invalidateQueries({ queryKey: ['planned-sessions'] })
       await queryClient.invalidateQueries({ queryKey: ['workouts'] })
+      guard.allowLeave()
       navigate('/diary')
     } else {
       setError('Не удалось удалить плановую тренировку')
@@ -384,6 +404,9 @@ export function PlannedSessionEditorPage() {
         )}
       </div>
 
+      {guard.isBlocked && (
+        <UnsavedChangesDialog onSaveAndLeave={handleSaveAndLeave} onLeave={guard.leave} onStay={guard.stay} error={error} />
+      )}
       {confirmDelete && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4">
           <div className="w-full max-w-sm rounded-lg bg-surface p-4">

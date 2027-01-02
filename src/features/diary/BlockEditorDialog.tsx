@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { seasonRepository } from '../../api/seasonRepository'
+import { UnsavedChangesDialog } from '../../components/UnsavedChangesDialog'
 import { analytics } from '../../lib/analytics/analytics'
 import { AnalyticsEvents } from '../../lib/analytics/events'
 import { BLOCK_WEEKS, PHASES, blockEnd, blockWeeksCount, mondayOf, overlaps } from '../../lib/seasonPlan'
+import { useLeaveGuard } from '../../lib/useLeaveGuard'
 import type { Season, TrainingBlock } from '../../types/season'
 import { PHASE_LABELS, ZONE_PRESETS, zonePresetOf } from './seasonFormat'
 
@@ -43,6 +45,12 @@ export function BlockEditorDialog({
   const [notes, setNotes] = useState(block?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Доли зон — правка, только когда они свои: у готового распределения их задаёт оно само.
+  const fields = JSON.stringify([phase, start, weeks, season, title, hours, preset, preset === 'CUSTOM' ? zones : null, notes])
+  const [initialFields] = useState(fields)
+  const hasChanges = fields !== initialFields
+  const guard = useLeaveGuard(hasChanges)
+  const [closeRequested, setCloseRequested] = useState(false)
 
   useEffect(() => {
     analytics.trackScreen('diary_block_editor', window.location.href, window.location.href)
@@ -51,14 +59,20 @@ export function BlockEditorDialog({
   const end = blockEnd(start, weeks)
   const conflicts = blocks.filter((b) => b.id !== block?.id && overlaps({ startDate: start, endDate: end }, b))
 
-  async function save() {
+  /** true — сохранено. Закрывает диалог вызывающий. */
+  async function save(): Promise<boolean> {
     const h = hours.trim() ? Number(hours.replace(',', '.')) : null
-    if (h != null && !(h > 0 && h <= 168)) return setError('Цель недели — от 0,1 до 168 ч')
+    if (h != null && !(h > 0 && h <= 168)) {
+      setError('Цель недели — от 0,1 до 168 ч')
+      return false
+    }
     let share: number[] | null = ZONE_PRESETS.find(([id]) => id === preset)?.[2] ?? null
     if (preset === 'CUSTOM') {
       share = zones.map((z) => Number(z))
-      if (share.some((v) => !Number.isInteger(v) || v < 0 || v > 100) || share.reduce((a, b) => a + b, 0) !== 100)
-        return setError('Доли Z1–Z5 — целые проценты, в сумме 100')
+      if (share.some((v) => !Number.isInteger(v) || v < 0 || v > 100) || share.reduce((a, b) => a + b, 0) !== 100) {
+        setError('Доли Z1–Z5 — целые проценты, в сумме 100')
+        return false
+      }
     }
     setSaving(true)
     const result = await seasonRepository.saveBlock({
@@ -73,10 +87,25 @@ export function BlockEditorDialog({
       notes: notes.trim() || null,
     })
     setSaving(false)
-    if (result.kind === 'error') return setError(result.message)
+    if (result.kind === 'error') {
+      setError(result.message)
+      return false
+    }
     analytics.trackEvent(AnalyticsEvents.diaryBlockSaved(phase, weeks, h != null, share != null, block == null))
     await queryClient.invalidateQueries({ queryKey: ['training-blocks'] })
-    onClose()
+    return true
+  }
+
+  /** «Отмена» и нажатие мимо диалога: с правками сначала спрашивают. */
+  function requestClose() {
+    if (hasChanges) setCloseRequested(true)
+    else onClose()
+  }
+
+  /** Выход после вопроса: уйти со страницы, если уходили с неё, иначе просто закрыть диалог. */
+  function leave() {
+    if (guard.isBlocked) guard.leave()
+    else onClose()
   }
 
   async function remove() {
@@ -117,7 +146,7 @@ export function BlockEditorDialog({
     `rounded-full border px-3 py-1 text-sm ${active ? 'border-primary bg-primary text-on-primary' : 'border-outline text-fg'}`
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4" onClick={requestClose}>
       <div
         className="flex max-h-full w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-lg bg-surface p-4"
         onClick={(e) => e.stopPropagation()}
@@ -237,19 +266,39 @@ export function BlockEditorDialog({
               Удалить
             </button>
           )}
-          <button type="button" onClick={onClose} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg">
+          <button type="button" onClick={requestClose} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg">
             Отмена
           </button>
           <button
             type="button"
             disabled={saving}
-            onClick={save}
+            onClick={async () => {
+              if (await save()) onClose()
+            }}
             className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary disabled:opacity-50"
           >
             Сохранить
           </button>
         </div>
       </div>
+      {(closeRequested || guard.isBlocked) && (
+        // Диалог лежит внутри подложки: без остановки всплытия нажатие в нём снова просило бы закрыть редактор.
+        <div onClick={(e) => e.stopPropagation()}>
+          <UnsavedChangesDialog
+            onSaveAndLeave={async () => {
+              const saved = await save()
+              if (saved) leave()
+              return saved
+            }}
+            onLeave={leave}
+            onStay={() => {
+              setCloseRequested(false)
+              guard.stay()
+            }}
+            error={error}
+          />
+        </div>
+      )}
     </div>
   )
 }

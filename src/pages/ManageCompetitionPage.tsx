@@ -42,6 +42,9 @@ export function ManageCompetitionPage() {
   // ?tab=runs — после создания лабиринта мастер открывает сразу вкладку «Заходы».
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState(() => searchParams.get('tab') ?? 'edit')
+  // Вкладка, на которую уходят с несохранённых «Заходов»: откроется после ответа в диалоге.
+  const [pendingTab, setPendingTab] = useState<string | null>(null)
+  const [hasRunsChanges, setHasRunsChanges] = useState(false)
   const { data: competition, isLoading, isError, error } = useManagedCompetition(id!)
   const { data: pendingCounts } = usePendingLinkCounts()
   const pendingLinks = pendingCounts?.[id!] ?? 0
@@ -79,6 +82,11 @@ export function ManageCompetitionPage() {
         ).map((g) => g.title)
       : []
 
+  function openTab(key: string) {
+    if (key !== 'runs' && hasRunsChanges) setPendingTab(key)
+    else setTab(key)
+  }
+
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
       <header className="flex items-center gap-1 border-b border-outline-variant px-1 py-1">
@@ -92,13 +100,13 @@ export function ManageCompetitionPage() {
         <ErrorMessage message={isError ? (error as Error).message : 'Соревнование не найдено'} />
       ) : (
         <>
-          <TabBar tabs={tabs} active={tab} onChange={setTab} />
+          <TabBar tabs={tabs} active={tab} onChange={openTab} />
           {noControlTimeTitles.length > 0 && (
             <div className="px-4 pt-4">
               <GroupsWithoutControlTimeBanner
                 titles={noControlTimeTitles}
                 hint="Задайте КВ у групп или на вкладке «Общее» у соревнования."
-                onOpenGroups={tab === 'groups' ? undefined : () => setTab('groups')}
+                onOpenGroups={tab === 'groups' ? undefined : () => openTab('groups')}
               />
             </div>
           )}
@@ -106,7 +114,7 @@ export function ManageCompetitionPage() {
             <div className="px-4 pt-4">
               <GroupsWithoutDistanceBanner
                 titles={noDistanceTitles}
-                onOpenGroups={tab === (showRuns ? 'runs' : 'groups') ? undefined : () => setTab(showRuns ? 'runs' : 'groups')}
+                onOpenGroups={tab === (showRuns ? 'runs' : 'groups') ? undefined : () => openTab(showRuns ? 'runs' : 'groups')}
               />
             </div>
           )}
@@ -131,7 +139,19 @@ export function ManageCompetitionPage() {
                 isStartCpRequired={competition.startTimeMode === 'BY_START_STATION'}
               />
             )}
-            {tab === 'runs' && <RunsTab competitionId={competition.competitionId} competitionStatus={competition.competition.status} />}
+            {tab === 'runs' && (
+              <RunsTab
+                competitionId={competition.competitionId}
+                competitionStatus={competition.competition.status}
+                onChangesChange={setHasRunsChanges}
+                isTabLeaveRequested={pendingTab != null}
+                onTabLeave={() => {
+                  if (pendingTab != null) setTab(pendingTab)
+                  setPendingTab(null)
+                }}
+                onTabStay={() => setPendingTab(null)}
+              />
+            )}
             {tab === 'results' && <ManageResultsTab competition={competition} />}
             {tab === 'links' && <LinkRequestsTab competitionId={competition.competitionId} />}
           </div>

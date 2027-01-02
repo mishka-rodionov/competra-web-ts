@@ -104,6 +104,16 @@ export function orderedRuns(runs: CompetitionRuns | undefined | null): Competiti
   return [...(runs?.runs ?? [])].sort((a, b) => a.orderIndex - b.orderIndex)
 }
 
+/** Заходы и сетка те же: порядок клеток сетки не важен, порядок заходов — важен. */
+export function sameRuns(a: CompetitionRuns, b: CompetitionRuns): boolean {
+  const key = (runs: CompetitionRuns) =>
+    JSON.stringify([
+      orderedRuns(runs).map((r) => [r.id, r.title, r.counted]),
+      runs.groupDistances.map((c) => `${c.runId}|${c.groupId}|${c.distanceId}`).sort(),
+    ])
+  return key(a) === key(b)
+}
+
 /** Дистанция группы в заходе; null — группа в этом заходе не бежит. */
 export function distanceIdFor(runs: CompetitionRuns, runId: string, groupId: number): number | null {
   return runs.groupDistances.find((c) => c.runId === runId && c.groupId === groupId)?.distanceId ?? null

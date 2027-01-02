@@ -3,7 +3,7 @@
  * что `RunTotalsTest` в competra-android (`:domain`) и тесты `computeRunTotals` в eSport.
  * Запуск: `pnpm check:run-totals`.
  */
-import { aggregateRunStatus, computeRunTotals, type RunResultLike } from '../src/lib/runTotals.ts'
+import { aggregateRunStatus, computeRunTotals, sameRuns, type RunResultLike } from '../src/lib/runTotals.ts'
 
 let failures = 0
 function check(name: string, actual: unknown, expected: unknown) {
@@ -70,6 +70,17 @@ check('статусы: начат, не закончен — DNF', aggregateRunS
 {
   const totals = computeRunTotals([], ['a'], [])
   check('без зачётных заходов — DNS без места', [totals[0].status, totals[0].rank], ['DNS', null])
+}
+
+{
+  const run = (id: string, orderIndex: number, title = id) => ({ id, orderIndex, title, counted: true })
+  const cell = (runId: string, groupId: number, distanceId: number) => ({ runId, groupId, distanceId })
+  const saved = { runs: [run('r1', 1), run('r2', 2)], groupDistances: [cell('r1', 1, 10), cell('r2', 1, 20)] }
+  check('правки: порядок клеток не важен', sameRuns(saved, { ...saved, groupDistances: [...saved.groupDistances].reverse() }), true)
+  check('правки: заходы пришли не по порядку', sameRuns(saved, { ...saved, runs: [...saved.runs].reverse() }), true)
+  check('правки: заходы поменяли местами', sameRuns(saved, { ...saved, runs: [run('r2', 1), run('r1', 2)] }), false)
+  check('правки: название', sameRuns(saved, { ...saved, runs: [run('r1', 1, 'Утро'), run('r2', 2)] }), false)
+  check('правки: дистанция группы', sameRuns(saved, { ...saved, groupDistances: [cell('r1', 1, 10), cell('r2', 1, 30)] }), false)
 }
 
 if (failures > 0) {

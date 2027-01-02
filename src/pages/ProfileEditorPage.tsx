@@ -10,8 +10,10 @@ import { FullscreenImageViewer } from '../components/FullscreenImageViewer'
 import { GenderSelector } from '../components/GenderSelector'
 import { Loading } from '../components/Loading'
 import { TextInput } from '../components/TextInput'
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { AvatarCropDialog } from '../features/profile/AvatarCropDialog'
 import { HeartRateZonesList } from '../features/diary/HeartRateViews'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { MAX_PROFILE_BPM, MIN_PROFILE_BPM, heartRateZones, validateProfileHeartRate } from '../lib/heartRate'
 import { useUserProfile } from '../features/profile/hooks'
 import { analytics } from '../lib/analytics/analytics'
@@ -41,15 +43,26 @@ export function ProfileEditorPage() {
   const [avatarError, setAvatarError] = useState<string | null>(null)
   const [showAvatarViewer, setShowAvatarViewer] = useState(false)
 
+  // Что было в полях при загрузке: фото сохраняется сразу и в сравнении не участвует.
+  const [loadedFields, setLoadedFields] = useState<string | null>(null)
+  const fields = JSON.stringify([lastName, firstName, middleName, birthDateStr, gender, maxHeartRateStr, restingHeartRateStr])
+  const guard = useLeaveGuard(loadedFields != null && fields !== loadedFields)
+
   if (profile && profile.id !== loadedProfileId) {
+    const birthDate = profile.birthDate != null ? new Date(profile.birthDate).toISOString().slice(0, 10) : ''
+    const maxBpm = profile.maxHeartRate != null ? String(profile.maxHeartRate) : ''
+    const restingBpm = profile.restingHeartRate != null ? String(profile.restingHeartRate) : ''
     setLoadedProfileId(profile.id)
     setLastName(profile.lastName)
     setFirstName(profile.firstName)
     setMiddleName(profile.middleName ?? '')
-    setBirthDateStr(profile.birthDate != null ? new Date(profile.birthDate).toISOString().slice(0, 10) : '')
+    setBirthDateStr(birthDate)
     setGender(profile.gender)
-    setMaxHeartRateStr(profile.maxHeartRate != null ? String(profile.maxHeartRate) : '')
-    setRestingHeartRateStr(profile.restingHeartRate != null ? String(profile.restingHeartRate) : '')
+    setMaxHeartRateStr(maxBpm)
+    setRestingHeartRateStr(restingBpm)
+    setLoadedFields(
+      JSON.stringify([profile.lastName, profile.firstName, profile.middleName ?? '', birthDate, profile.gender, maxBpm, restingBpm]),
+    )
   }
 
   const maxHeartRate = maxHeartRateStr.trim() ? parseInt(maxHeartRateStr, 10) : null
@@ -90,11 +103,16 @@ export function ProfileEditorPage() {
     setAvatarUploading(false)
   }
 
-  async function handleSave() {
+  /** true — сохранено. Куда уйти дальше, решает вызывающий. */
+  async function save(): Promise<boolean> {
+    if (!lastName.trim() || !firstName.trim()) {
+      setError('Укажите фамилию и имя')
+      return false
+    }
     setError(null)
     const hrError = validateProfileHeartRate(maxHeartRate, restingHeartRate)
     setHeartRateError(hrError)
-    if (hrError) return
+    if (hrError) return false
     const heartRateChanged = maxHeartRate !== (profile?.maxHeartRate ?? null) || restingHeartRate !== (profile?.restingHeartRate ?? null)
     setSaving(true)
     const result = await userRepository.updateProfile({
@@ -115,11 +133,23 @@ export function ProfileEditorPage() {
         )
       }
       await queryClient.invalidateQueries({ queryKey: ['user-profile'] })
-      navigate('/profile')
-    } else {
-      setError(result.message)
-      setSaving(false)
+      return true
     }
+    setError(result.message)
+    setSaving(false)
+    return false
+  }
+
+  async function handleSave() {
+    if (!(await save())) return
+    guard.allowLeave()
+    navigate('/profile')
+  }
+
+  async function handleSaveAndLeave() {
+    const saved = await save()
+    if (saved) guard.leave()
+    return saved
   }
 
   const canSave = !saving && lastName.trim() !== '' && firstName.trim() !== ''
@@ -210,6 +240,14 @@ export function ProfileEditorPage() {
         </div>
       )}
 
+      {guard.isBlocked && (
+        <UnsavedChangesDialog
+          onSaveAndLeave={handleSaveAndLeave}
+          onLeave={guard.leave}
+          onStay={guard.stay}
+          error={heartRateError ?? error}
+        />
+      )}
       {pendingAvatarSrc && (
         <AvatarCropDialog
           imageSrc={pendingAvatarSrc}

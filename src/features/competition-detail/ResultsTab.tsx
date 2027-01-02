@@ -163,6 +163,7 @@ export function ResultsTab({
             isByChoice={isByChoice}
             hasGraph={hasGraph}
             participantsById={participantsById}
+            runId={selectedRun?.id}
           />
         )
       })}
@@ -178,14 +179,16 @@ interface GroupResultsCardProps {
   isByChoice: boolean
   hasGraph: boolean
   participantsById: Map<string, OrienteeringParticipant>
+  /** Открытый заход (лабиринт): сплиты участника — по нему. */
+  runId?: string
 }
 
-function GroupResultsCard({ competitionId, groupId, groupTitle, groupResults, isByChoice, hasGraph, participantsById }: GroupResultsCardProps) {
+function GroupResultsCard({ competitionId, groupId, groupTitle, groupResults, isByChoice, hasGraph, participantsById, runId }: GroupResultsCardProps) {
   const navigate = useNavigate()
   const hasSplits = groupResults.some((r) => r.splits && r.splits.length > 0)
 
   function openParticipantSplits(participantId: string) {
-    navigate(`/competition/${competitionId}/participant/${participantId}/splits`)
+    navigate(`/competition/${competitionId}/participant/${participantId}/splits${runId ? `?run=${runId}` : ''}`)
   }
 
   return (

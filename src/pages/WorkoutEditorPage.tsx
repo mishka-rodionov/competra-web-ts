@@ -8,6 +8,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { LabeledSelect } from '../components/LabeledSelect'
 import { Loading } from '../components/Loading'
 import { TextInput } from '../components/TextInput'
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { usePlannedSessions, useSaveWorkoutPatch, useWorkout, useWorkouts } from '../features/diary/hooks'
 import {
@@ -21,6 +22,7 @@ import { plannedTitle } from '../features/diary/diaryFormat'
 import { PlanPromptDialog, RpePicker } from '../features/diary/PlanViews'
 import { ManualZonesInput } from '../features/diary/ZonesViews'
 import { EMPTY_MANUAL_ZONE_INPUTS, manualZoneInputsOf, manualZoneSecondsOf } from '../features/diary/zonesFormat'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { validateManualZones } from '../lib/diaryZones'
 import { planPromptCandidates } from '../lib/diaryPlan'
 import { localDateOf } from '../lib/diaryStats'
@@ -135,16 +137,20 @@ export function WorkoutEditorPage() {
       dateStr: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateOf(Date.now()),
     }
   })
+  // С чем сравнивать правки: форма при открытии. Подставленное само (день, план) правкой не считается.
+  const [savedForm, setSavedForm] = useState(form)
+  const guard = useLeaveGuard(isLoggedIn && JSON.stringify(form) !== JSON.stringify(savedForm))
   const [loadedPlanId, setLoadedPlanId] = useState<number | null>(null)
   if (workoutId == null && planFromParam && planFromParam.id !== loadedPlanId) {
     setLoadedPlanId(planFromParam.id)
-    setForm((prev) => ({
-      ...prev,
+    const planFields = {
       sportType: planFromParam.sportType,
       workoutType: planFromParam.workoutType,
       dateStr: planFromParam.plannedDate,
       plannedSessionId: planFromParam.id,
-    }))
+    }
+    setForm((prev) => ({ ...prev, ...planFields }))
+    setSavedForm((prev) => ({ ...prev, ...planFields }))
   }
   const [planPrompt, setPlanPrompt] = useState<{ workoutId: number; candidates: PlannedSession[] } | null>(
     null,
@@ -159,6 +165,7 @@ export function WorkoutEditorPage() {
   if (existingWorkout && existingWorkout.id !== loadedWorkoutId) {
     setLoadedWorkoutId(existingWorkout.id)
     setForm(formFromWorkout(existingWorkout))
+    setSavedForm(formFromWorkout(existingWorkout))
   }
 
   if (!isLoggedIn) {
@@ -192,10 +199,11 @@ export function WorkoutEditorPage() {
     }
   }
 
-  async function handleSave() {
+  /** Сохраняет форму; `openSaved` — куда перейти после сохранения. false — сохранить не удалось. */
+  async function save(openSaved: (savedId: number | undefined) => void): Promise<boolean> {
     if (!form.dateStr) {
       setError('Укажите дату')
-      return
+      return false
     }
     // Новая — полдень местного дня (день не съезжает в другом поясе, как на Android); правка без смены
     // дня сохраняет время начала.
@@ -212,7 +220,7 @@ export function WorkoutEditorPage() {
     if (!hasHeartRate && manualZoneSeconds) {
       const zonesProblem = validateManualZones(manualZoneSeconds, totalDurationSeconds())
       setZonesError(zonesProblem)
-      if (zonesProblem) return
+      if (zonesProblem) return false
     }
     setError(null)
     setSaving(true)
@@ -270,15 +278,22 @@ export function WorkoutEditorPage() {
         saved && workoutId == null && form.plannedSessionId == null
           ? planPromptCandidates(saved, plannedSessions ?? [], allWorkouts ?? [])
           : []
+      guard.allowLeave()
       if (saved && candidates.length > 0) {
         setSaving(false)
+        // «Сохранить и выйти» тоже сначала спрашивает про план — как в Android.
+        if (guard.isBlocked) guard.stay()
         setPlanPrompt({ workoutId: saved.id, candidates })
-      } else if (saved) navigate(`/diary/${saved.id}`)
-      else navigate('/diary')
-    } else {
-      setError(result.message)
-      setSaving(false)
+      } else openSaved(saved?.id)
+      return true
     }
+    setError(result.message)
+    setSaving(false)
+    return false
+  }
+
+  function handleSave() {
+    return save((savedId) => navigate(savedId != null ? `/diary/${savedId}` : '/diary'))
   }
 
   return (
@@ -289,6 +304,14 @@ export function WorkoutEditorPage() {
           {workoutId == null ? 'Новая тренировка' : 'Редактирование тренировки'}
         </h1>
       </header>
+      {guard.isBlocked && (
+        <UnsavedChangesDialog
+          onSaveAndLeave={() => save(guard.leave)}
+          onLeave={guard.leave}
+          onStay={guard.stay}
+          error={zonesError ?? error}
+        />
+      )}
       {planPrompt && (
         <PlanPromptDialog
           candidates={planPrompt.candidates}

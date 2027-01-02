@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { runRepository } from '../../api/runRepository'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { Loading } from '../../components/Loading'
-import { distanceIdFor } from '../../lib/runTotals'
+import { UnsavedChangesDialog } from '../../components/UnsavedChangesDialog'
+import { distanceIdFor, orderedRuns, sameRuns } from '../../lib/runTotals'
+import { useLeaveGuard } from '../../lib/useLeaveGuard'
 import type { CompetitionRun, CompetitionRuns } from '../../types/runs'
 import { useDistances, useResults } from '../competition-detail/hooks'
 import { useGroups, useRuns } from './hooks'
@@ -15,7 +17,23 @@ const NOT_RUNNING = ''
  * «группа × заход → дистанция» с быстрым заполнением «одна дистанция на все группы». Аналог Android —
  * `CompetitionRunsScreen`. Сохраняется целиком: удалённые заходы сервер помечает удалёнными.
  */
-export function RunsTab({ competitionId, competitionStatus }: { competitionId: string; competitionStatus: string }) {
+export function RunsTab({
+  competitionId,
+  competitionStatus,
+  onChangesChange,
+  isTabLeaveRequested,
+  onTabLeave,
+  onTabStay,
+}: {
+  competitionId: string
+  competitionStatus: string
+  /** Появились или исчезли несохранённые правки: страница не переключает вкладку, пока они есть. */
+  onChangesChange: (hasChanges: boolean) => void
+  /** Организатор выбрал другую вкладку, а правки не сохранены. */
+  isTabLeaveRequested: boolean
+  onTabLeave: () => void
+  onTabStay: () => void
+}) {
   const queryClient = useQueryClient()
   const { data: saved, isLoading, isError, error } = useRuns(competitionId)
   const { data: groups } = useGroups(competitionId)
@@ -25,11 +43,18 @@ export function RunsTab({ competitionId, competitionStatus }: { competitionId: s
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const hasChanges = draft != null && saved != null && !sameRuns(draft, saved)
+  const guard = useLeaveGuard(hasChanges)
+
+  useEffect(() => {
+    onChangesChange(hasChanges)
+    return () => onChangesChange(false)
+  }, [hasChanges, onChangesChange])
 
   if (isLoading) return <Loading />
   if (isError || !saved) return <ErrorMessage message={(error as Error | null)?.message ?? 'Не удалось загрузить заходы'} />
 
-  const runs: CompetitionRuns = draft ?? { runs: [...saved.runs].sort((a, b) => a.orderIndex - b.orderIndex), groupDistances: saved.groupDistances }
+  const runs: CompetitionRuns = draft ?? { runs: orderedRuns(saved), groupDistances: saved.groupDistances }
   const runIdsWithResults = new Set((results ?? []).map((r) => r.runId).filter((id): id is string => id != null))
   const groupList = groups ?? []
   const distanceOptions = (distances ?? []).map((d, i) => [d.id, d.name ?? `Дистанция ${i + 1}`] as [number, string])
@@ -86,10 +111,11 @@ export function RunsTab({ competitionId, competitionStatus }: { competitionId: s
     edit({ ...runs, groupDistances: [...rest, ...cells] })
   }
 
-  async function save() {
+  /** true — сохранено. */
+  async function save(): Promise<boolean> {
     if (runs.runs.length === 0) {
       setMessage('Добавьте хотя бы один заход')
-      return
+      return false
     }
     setSaving(true)
     setSaveError(null)
@@ -102,12 +128,19 @@ export function RunsTab({ competitionId, competitionStatus }: { competitionId: s
     setSaving(false)
     if (result.kind === 'error') {
       setSaveError(result.message)
-      return
+      return false
     }
     setDraft(null)
     setMessage('Заходы сохранены')
     await queryClient.invalidateQueries({ queryKey: ['runs', competitionId] })
     await queryClient.invalidateQueries({ queryKey: ['results', competitionId] })
+    return true
+  }
+
+  /** Уходят со страницы или на другую вкладку — диалог один. */
+  function leave() {
+    if (guard.isBlocked) guard.leave()
+    else onTabLeave()
   }
 
   return (
@@ -212,6 +245,21 @@ export function RunsTab({ competitionId, competitionStatus }: { competitionId: s
       >
         {saving ? 'Сохранение…' : 'Сохранить заходы'}
       </button>
+      {(guard.isBlocked || isTabLeaveRequested) && (
+        <UnsavedChangesDialog
+          onSaveAndLeave={async () => {
+            const isSaved = await save()
+            if (isSaved) leave()
+            return isSaved
+          }}
+          onLeave={leave}
+          onStay={() => {
+            guard.stay()
+            onTabStay()
+          }}
+          error={runs.runs.length === 0 ? 'Добавьте хотя бы один заход' : saveError}
+        />
+      )}
     </div>
   )
 }
