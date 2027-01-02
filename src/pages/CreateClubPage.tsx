@@ -4,9 +4,12 @@ import { clubRepository } from '../api/clubRepository'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
 import { BackButton } from '../components/BackButton'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
+import { useHasChanges } from '../lib/useHasChanges'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 
 export function CreateClubPage() {
   const navigate = useNavigate()
@@ -16,15 +19,18 @@ export function CreateClubPage() {
   const [allowJoinRequests, setAllowJoinRequests] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const hasChanges = useHasChanges([name, description, allowJoinRequests])
+  const guard = useLeaveGuard(isLoggedIn && hasChanges)
 
   if (!isLoggedIn) {
     return <AuthFlow onLoginSuccess={() => {}} />
   }
 
-  async function handleSave() {
+  /** Созданный клуб или null — не удалось. Куда уйти дальше, решает вызывающий. */
+  async function save() {
     if (!name.trim()) {
       setError('Укажите название клуба')
-      return
+      return null
     }
     setError(null)
     setSaving(true)
@@ -35,11 +41,24 @@ export function CreateClubPage() {
     })
     if (result.kind === 'success') {
       analytics.trackEvent(AnalyticsEvents.clubCreated(result.data.id))
-      navigate(`/clubs/${result.data.id}`)
-    } else {
-      setError(result.message)
-      setSaving(false)
+      return result.data
     }
+    setError(result.message)
+    setSaving(false)
+    return null
+  }
+
+  async function handleSave() {
+    const saved = await save()
+    if (!saved) return
+    guard.allowLeave()
+    navigate(`/clubs/${saved.id}`)
+  }
+
+  async function handleSaveAndLeave() {
+    const saved = await save()
+    if (saved) guard.leave()
+    return saved != null
   }
 
   return (
@@ -83,6 +102,10 @@ export function CreateClubPage() {
           {saving ? 'Создание…' : 'Создать'}
         </button>
       </div>
+
+      {guard.isBlocked && (
+        <UnsavedChangesDialog onSaveAndLeave={handleSaveAndLeave} onLeave={guard.leave} onStay={guard.stay} error={error} />
+      )}
     </div>
   )
 }

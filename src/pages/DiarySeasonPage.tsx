@@ -8,6 +8,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { BlockEditorDialog } from '../features/diary/BlockEditorDialog'
+import { SeasonDialog, type SeasonDraft } from '../features/diary/SeasonDialog'
 import { formatTotalDuration } from '../features/diary/diaryFormat'
 import { usePlanTemplates, usePlannedSessions, useSeasons, useTrainingBlocks, useWorkouts } from '../features/diary/hooks'
 import { BlockTemplateFill } from '../features/diary/BlockTemplateFill'
@@ -19,8 +20,6 @@ import { ZoneTargetBars } from '../features/diary/ZonesViews'
 import { useUserProfile } from '../features/profile/hooks'
 import { blockZoneComparison, weekZoneComparison } from '../lib/diaryZones'
 import { heartRateZones } from '../lib/heartRate'
-import { analytics } from '../lib/analytics/analytics'
-import { AnalyticsEvents } from '../lib/analytics/events'
 import { linkedWorkouts } from '../lib/diaryPlan'
 import { addDays, today, workoutLocalDate } from '../lib/diaryStats'
 import { blockProgress, defaultSeason, mondayOf, overlappingBlockIds, seasonWeeks, type SeasonWeek } from '../lib/seasonPlan'
@@ -30,14 +29,6 @@ import type { Season, TrainingBlock } from '../types/season'
 
 const WEEK_PX = 26
 const CHART_H = 200
-
-interface SeasonDraft {
-  id: number | null
-  title: string
-  startDate: string
-  endDate: string
-  goal: string
-}
 
 /**
  * «Сезон» (`/diary/season`, этап 3а): годовой график по неделям — факт заливкой по видам спорта, план пунктирным
@@ -121,23 +112,6 @@ export function DiarySeasonPage() {
     const last = [...(seasons ?? [])].sort((a, b) => b.endDate.localeCompare(a.endDate))[0]
     const base = defaultSeason(last ? addDays(last.endDate, 1) : todayDate)
     setDraft({ id: null, title: base.title, startDate: base.startDate, endDate: base.endDate, goal: '' })
-  }
-
-  async function saveDraft() {
-    if (!draft || !draft.title.trim() || draft.endDate < draft.startDate) return
-    const result = await seasonRepository.saveSeason({
-      seasonId: draft.id,
-      title: draft.title.trim(),
-      startDate: draft.startDate,
-      endDate: draft.endDate,
-      goal: draft.goal.trim() || null,
-    })
-    if (result.kind === 'success') {
-      analytics.trackEvent(AnalyticsEvents.diarySeasonSaved(draft.id == null))
-      setSelectedId(result.data[0]?.id ?? null)
-      setDraft(null)
-      await queryClient.invalidateQueries({ queryKey: ['seasons'] })
-    }
   }
 
   async function deleteSeason() {
@@ -373,50 +347,14 @@ export function DiarySeasonPage() {
       )}
 
       {draft && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4" onClick={() => setDraft(null)}>
-          <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-surface p-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-medium">{draft.id == null ? 'Новый сезон' : 'Сезон'}</h3>
-            <input
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              className="rounded-md border border-outline bg-surface px-3 py-2"
-              placeholder="Название"
-            />
-            <label className="flex flex-col gap-1 text-sm text-on-surface-variant">
-              С
-              <input
-                type="date"
-                value={draft.startDate}
-                onChange={(e) => e.target.value && setDraft({ ...draft, startDate: e.target.value })}
-                className="rounded-md border border-outline bg-surface px-3 py-2 text-fg"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-on-surface-variant">
-              По
-              <input
-                type="date"
-                value={draft.endDate}
-                onChange={(e) => e.target.value && setDraft({ ...draft, endDate: e.target.value })}
-                className="rounded-md border border-outline bg-surface px-3 py-2 text-fg"
-              />
-            </label>
-            <input
-              value={draft.goal}
-              onChange={(e) => setDraft({ ...draft, goal: e.target.value })}
-              className="rounded-md border border-outline bg-surface px-3 py-2"
-              placeholder="Цель, например «ЧР по спринту, топ-10»"
-            />
-            {draft.endDate < draft.startDate && <span className="text-sm text-error">Конец сезона раньше начала</span>}
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setDraft(null)} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm">
-                Отмена
-              </button>
-              <button type="button" onClick={saveDraft} className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary">
-                Сохранить
-              </button>
-            </div>
-          </div>
-        </div>
+        <SeasonDialog
+          initial={draft}
+          onClose={() => setDraft(null)}
+          onSaved={(seasonId) => {
+            setSelectedId(seasonId)
+            setDraft(null)
+          }}
+        />
       )}
 
       {editing && (

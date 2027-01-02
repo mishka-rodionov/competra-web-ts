@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { clubRepository } from '../../api/clubRepository'
 import { competitionRepository } from '../../api/competitionRepository'
 import { distanceRepository } from '../../api/distanceRepository'
@@ -132,6 +133,17 @@ export function useClubMatches(name: string | null) {
 }
 
 /** Заходы соревнования и сетка «группа × заход → дистанция» (лабиринт); пустые списки — без заходов. */
+/**
+ * Заход, открытый на странице сплитов или графика (`?run=…`, лабиринт): у участника результат в каждом
+ * заходе, а у группы — своя дистанция. Без параметра — соревнование без заходов.
+ */
+export function useSelectedRun(competitionId: string) {
+  const [searchParams] = useSearchParams()
+  const runId = searchParams.get('run')
+  const { data: runs, isLoading } = useRuns(competitionId, runId != null)
+  return { runId, runs, run: runs?.runs.find((r) => r.id === runId), isLoading }
+}
+
 export function useRuns(competitionId: string, enabled = true) {
   return useQuery({
     queryKey: ['runs', competitionId],

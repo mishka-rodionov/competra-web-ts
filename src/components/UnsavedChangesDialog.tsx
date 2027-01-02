@@ -8,8 +8,11 @@ export function UnsavedChangesDialog({
   onStay,
   error,
 }: {
-  /** Сохраняет и уходит; false — сохранить не удалось, диалог остаётся и показывает `error`. */
-  onSaveAndLeave: () => Promise<boolean>
+  /**
+   * Сохраняет и уходит; false — сохранить не удалось, диалог остаётся и показывает `error`.
+   * Не задано — сохранять ещё нечего (незаконченный мастер), кнопки нет.
+   */
+  onSaveAndLeave?: () => Promise<boolean>
   onLeave: () => void
   onStay: () => void
   error?: string | null
@@ -18,6 +21,7 @@ export function UnsavedChangesDialog({
   const [failed, setFailed] = useState(false)
 
   async function handleSave() {
+    if (!onSaveAndLeave) return
     setSaving(true)
     setFailed(false)
     const saved = await onSaveAndLeave()
@@ -36,14 +40,16 @@ export function UnsavedChangesDialog({
         </p>
         {failed && <ErrorMessage message={error ?? 'Не удалось сохранить'} />}
         <div className="mt-4 flex flex-col gap-2">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="min-h-12 rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:opacity-50"
-          >
-            {saving ? 'Сохранение…' : 'Сохранить и выйти'}
-          </button>
+          {onSaveAndLeave && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="min-h-12 rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary disabled:opacity-50"
+            >
+              {saving ? 'Сохранение…' : 'Сохранить и выйти'}
+            </button>
+          )}
           <button
             type="button"
             disabled={saving}

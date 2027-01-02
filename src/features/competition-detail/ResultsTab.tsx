@@ -179,7 +179,7 @@ interface GroupResultsCardProps {
   isByChoice: boolean
   hasGraph: boolean
   participantsById: Map<string, OrienteeringParticipant>
-  /** Открытый заход (лабиринт): сплиты участника — по нему. */
+  /** Открытый заход (лабиринт): сплиты и график — по нему. */
   runId?: string
 }
 
@@ -187,8 +187,11 @@ function GroupResultsCard({ competitionId, groupId, groupTitle, groupResults, is
   const navigate = useNavigate()
   const hasSplits = groupResults.some((r) => r.splits && r.splits.length > 0)
 
+  // Лабиринт: сплиты, таблица и график — по открытому заходу.
+  const runQuery = runId ? `?run=${runId}` : ''
+
   function openParticipantSplits(participantId: string) {
-    navigate(`/competition/${competitionId}/participant/${participantId}/splits${runId ? `?run=${runId}` : ''}`)
+    navigate(`/competition/${competitionId}/participant/${participantId}/splits${runQuery}`)
   }
 
   return (
@@ -201,7 +204,7 @@ function GroupResultsCard({ competitionId, groupId, groupTitle, groupResults, is
               type="button"
               onClick={() => {
                 analytics.trackEvent(AnalyticsEvents.groupSplitsTableOpened(String(groupId), competitionId))
-                navigate(`/competition/${competitionId}/group/${groupId}/splits`)
+                navigate(`/competition/${competitionId}/group/${groupId}/splits${runQuery}`)
               }}
               className="rounded-md border border-outline px-2 py-1 text-xs text-fg"
             >
@@ -213,7 +216,7 @@ function GroupResultsCard({ competitionId, groupId, groupTitle, groupResults, is
               onClick={() => {
                 const graphEvent = isByChoice ? AnalyticsEvents.scoreGraphOpened : AnalyticsEvents.raceGraphOpened
                 analytics.trackEvent(graphEvent(String(groupId), competitionId))
-                navigate(`/competition/${competitionId}/group/${groupId}/${isByChoice ? 'score-graph' : 'race-graph'}`)
+                navigate(`/competition/${competitionId}/group/${groupId}/${isByChoice ? 'score-graph' : 'race-graph'}${runQuery}`)
               }}
               className="rounded-md border border-outline px-2 py-1 text-xs text-fg"
             >

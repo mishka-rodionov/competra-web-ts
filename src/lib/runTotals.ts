@@ -119,6 +119,22 @@ export function distanceIdFor(runs: CompetitionRuns, runId: string, groupId: num
   return runs.groupDistances.find((c) => c.runId === runId && c.groupId === groupId)?.distanceId ?? null
 }
 
+/** Результаты открытого захода; без захода ([runId] = null) — все. */
+export function resultsOfRun<T extends { runId?: string | null }>(results: T[], runId: string | null): T[] {
+  return runId == null ? results : results.filter((r) => r.runId === runId)
+}
+
+/** Дистанция, которую бежит группа: в заходе [runId] — по сетке заходов, иначе [groupDistanceId] самой группы. */
+export function courseIdOf(
+  runs: CompetitionRuns | undefined,
+  runId: string | null,
+  groupId: number,
+  groupDistanceId: number | null | undefined,
+): number | null {
+  if (runId == null) return groupDistanceId ?? null
+  return runs ? distanceIdFor(runs, runId, groupId) : null
+}
+
 /** Заходы, в которых бежит группа, по порядку. */
 export function runsOfGroup(runs: CompetitionRuns, groupId: number): CompetitionRun[] {
   const ids = new Set(runs.groupDistances.filter((c) => c.groupId === groupId).map((c) => c.runId))

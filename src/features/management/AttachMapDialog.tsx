@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { distanceRepository } from '../../api/distanceRepository'
-import { ErrorMessage } from '../../components/ErrorMessage'
+import { FormDialog } from '../../components/FormDialog'
 import { downscaleImageFile, MAX_DISTANCE_MAP_SIDE } from '../../lib/downscaleImage'
 import { readPngTextChunks } from '../../lib/pngText'
+import { useHasChanges } from '../../lib/useHasChanges'
 import type { Distance } from '../../types/distance'
 
 interface AttachMapDialogProps {
@@ -78,6 +79,7 @@ export function AttachMapDialog({ distance, onDismiss, onSaved }: AttachMapDialo
   const missing = [file == null && distance.mapUrl == null ? 'файл карты' : null, ...invalidKeys.map((key) => CORNER_LABELS[key].toLowerCase())].filter(
     (v): v is string => v != null,
   )
+  const missingText = `Не хватает: ${missing.join(', ')}`
 
   function setCorner(key: CornerKey, value: string) {
     setCorners((prev) => ({ ...prev, [key]: value }))
@@ -152,6 +154,7 @@ export function AttachMapDialog({ distance, onDismiss, onSaved }: AttachMapDialo
   }
 
   async function handleSave() {
+    if (!canSave) return null
     setSaving(true)
     setError(null)
 
@@ -164,7 +167,7 @@ export function AttachMapDialog({ distance, onDismiss, onSaved }: AttachMapDialo
       if (uploadResult.kind === 'error') {
         setError(uploadResult.message)
         setSaving(false)
-        return
+        return null
       }
       mapUrl = uploadResult.data
     }
@@ -197,13 +200,15 @@ export function AttachMapDialog({ distance, onDismiss, onSaved }: AttachMapDialo
         mapBottomRightLng: parsed.mapBottomRightLng,
       },
     ])
+    setSaving(false)
     if (result.kind === 'success') {
       const saved = result.data[0]
-      if (saved) onSaved(saved)
-    } else {
-      setError(result.message)
-      setSaving(false)
+      return () => {
+        if (saved) onSaved(saved)
+      }
     }
+    setError(result.message)
+    return null
   }
 
   const inputClass = 'w-1/2 rounded-md border border-outline bg-bg px-3 py-2 text-fg'
@@ -217,56 +222,58 @@ export function AttachMapDialog({ distance, onDismiss, onSaved }: AttachMapDialo
     )
   }
 
+  const hasChanges = useHasChanges([file?.name ?? null, corners, mapperText])
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4">
-      <div className="flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto rounded-lg bg-surface p-4">
-        <h3 className="text-lg font-medium text-fg">Карта дистанции «{distance.name ?? 'Без названия'}»</h3>
-        <p className="text-sm text-on-surface-variant">
-          Загружайте карту после окончания соревнования — иначе участники смогут увидеть её до старта.
-        </p>
+    <FormDialog
+      title={`Карта дистанции «${distance.name ?? 'Без названия'}»`}
+      hasChanges={hasChanges}
+      onSave={handleSave}
+      onClose={onDismiss}
+      saving={saving}
+      savingLabel={savingLabel}
+      canSave={canSave}
+      error={error}
+      fieldError={canSave ? null : missingText}
+      closesOnBackdrop={false}
+      widthClassName="max-w-md"
+    >
+      <p className="text-sm text-on-surface-variant">
+        Загружайте карту после окончания соревнования — иначе участники смогут увидеть её до старта.
+      </p>
 
-        <label className="cursor-pointer rounded-md border border-outline px-4 py-2 text-center text-sm text-fg">
-          {file ? `Выбран файл: ${file.name}` : 'Выбрать файл карты (PNG/JPG)'}
-          <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => void handleFileChange(e.target.files?.[0] ?? null)} />
-        </label>
+      <label className="cursor-pointer rounded-md border border-outline px-4 py-2 text-center text-sm text-fg">
+        {file ? `Выбран файл: ${file.name}` : 'Выбрать файл карты (PNG/JPG)'}
+        <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => void handleFileChange(e.target.files?.[0] ?? null)} />
+      </label>
 
-        <p className="text-sm text-fg">
-          Картинки и координаты углов: в mapper на панели планирования дистанций, на вкладке «Дистанции», нажмите «Экспорт карт дистанций для
-          Competra…». Mapper сохранит по картинке на каждую дистанцию. Выберите здесь файл этой дистанции — координаты углов подставятся из
-          него сами. Для картинок из старых версий mapper нажмите «Вставить из mapper».
-        </p>
-        <button type="button" onClick={handlePasteFromClipboard} className="rounded-md bg-secondary-container px-4 py-2 text-sm font-medium text-on-secondary-container">
-          Вставить из mapper
-        </button>
-        {pasteStatus && <p className={`text-sm ${pasteStatus.kind === 'success' ? 'text-primary' : 'text-error'}`}>{pasteStatus.message}</p>}
-        <textarea
-          rows={3}
-          value={mapperText}
-          onChange={(e) => handleMapperText(e.target.value)}
-          placeholder={'…или вставьте текст из mapper сюда:\nmapTopLeftLat=…\nmapTopLeftLng=…'}
-          className="rounded-md border border-outline bg-bg px-3 py-2 font-mono text-xs text-fg"
-        />
+      <p className="text-sm text-fg">
+        Картинки и координаты углов: в mapper на панели планирования дистанций, на вкладке «Дистанции», нажмите «Экспорт карт дистанций для
+        Competra…». Mapper сохранит по картинке на каждую дистанцию. Выберите здесь файл этой дистанции — координаты углов подставятся из
+        него сами. Для картинок из старых версий mapper нажмите «Вставить из mapper».
+      </p>
+      <button type="button" onClick={handlePasteFromClipboard} className="rounded-md bg-secondary-container px-4 py-2 text-sm font-medium text-on-secondary-container">
+        Вставить из mapper
+      </button>
+      {pasteStatus && <p className={`text-sm ${pasteStatus.kind === 'success' ? 'text-primary' : 'text-error'}`}>{pasteStatus.message}</p>}
+      <textarea
+        rows={3}
+        value={mapperText}
+        onChange={(e) => handleMapperText(e.target.value)}
+        placeholder={'…или вставьте текст из mapper сюда:\nmapTopLeftLat=…\nmapTopLeftLng=…'}
+        className="rounded-md border border-outline bg-bg px-3 py-2 font-mono text-xs text-fg"
+      />
 
-        <p className="text-xs text-on-surface-variant">
-          …или заполните вручную. Верхний правый угол нужен для повёрнутых карт — без него карта ляжет «севером вверх».
-        </p>
-        {cornerRow('mapTopLeftLat', 'mapTopLeftLng')}
-        {cornerRow('mapTopRightLat', 'mapTopRightLng')}
-        {cornerRow('mapBottomRightLat', 'mapBottomRightLng')}
+      <p className="text-xs text-on-surface-variant">
+        …или заполните вручную. Верхний правый угол нужен для повёрнутых карт — без него карта ляжет «севером вверх».
+      </p>
+      {cornerRow('mapTopLeftLat', 'mapTopLeftLng')}
+      {cornerRow('mapTopRightLat', 'mapTopRightLng')}
+      {cornerRow('mapBottomRightLat', 'mapBottomRightLng')}
 
-        {!canSave && missing.length > 0 && <p className="text-sm text-error">Не хватает: {missing.join(', ')}</p>}
+      {!canSave && missing.length > 0 && <p className="text-sm text-error">{missingText}</p>}
 
-        {error && <ErrorMessage message={error} />}
 
-        <div className="mt-2 flex gap-2">
-          <button type="button" onClick={onDismiss} disabled={saving} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg disabled:opacity-50">
-            Отмена
-          </button>
-          <button type="button" onClick={handleSave} disabled={saving || !canSave} className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary disabled:opacity-50">
-            {saving ? savingLabel : 'Сохранить'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </FormDialog>
   )
 }

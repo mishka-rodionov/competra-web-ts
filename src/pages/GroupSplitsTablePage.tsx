@@ -3,11 +3,12 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CompetitionPageHeader } from '../components/CompetitionPageHeader'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
-import { useCompetitionDetail, useDistances, useParticipants, useResults } from '../features/competition-detail/hooks'
+import { useCompetitionDetail, useDistances, useParticipants, useResults, useSelectedRun } from '../features/competition-detail/hooks'
 import { resultPlaceLabel } from '../features/competitions/labels'
 import { ranksByScore } from '../lib/byChoiceMode'
 import { competitionCourseFormat, groupDetailFormat } from '../lib/courseFormat'
 import { formatTime } from '../lib/dateUtils'
+import { courseIdOf, resultsOfRun } from '../lib/runTotals'
 import { buildSplitsTable, sortedForResults } from '../lib/splitsTable'
 import type { SplitsTableRow } from '../types/splits'
 
@@ -42,6 +43,7 @@ export function GroupSplitsTablePage() {
   const { data: participants, isLoading: participantsLoading } = useParticipants(competitionId)
   const { data: results, isLoading: resultsLoading } = useResults(competitionId, detail?.status ?? '')
   const { data: distances } = useDistances(competitionId)
+  const { runId, runs, run, isLoading: runsLoading } = useSelectedRun(competitionId)
 
   const group = detail?.participantGroups.find((g) => g.groupId === numericGroupId)
   // Формат группы — по её дистанции (сервер присылает эффективный), иначе соревнования.
@@ -49,23 +51,27 @@ export function GroupSplitsTablePage() {
   const isByChoice = format.direction === 'BY_CHOICE'
   // Под именем — баллы в score-О или время в «по выбору» с минимумом КП (колонки по позиции у обоих).
   const showsScore = ranksByScore(format.direction, format.byChoiceMode)
-  const isLoading = detailLoading || participantsLoading || resultsLoading
+  // Лабиринт: результаты и дистанция — открытого захода.
+  const distanceId = courseIdOf(runs, runId, numericGroupId, group?.distanceId)
+  const title = `Сплиты: ${group?.title ?? ''}${run ? ` · ${run.title}` : ''}`
+  const isLoading = detailLoading || participantsLoading || resultsLoading || runsLoading
 
   const table = useMemo(() => {
     if (!participants || !results || !detail) return null
     const groupParticipants = participants.filter((p) => p.groupId === numericGroupId)
-    const distance = distances?.find((d) => d.id === group?.distanceId)
+    const distance = distances?.find((d) => d.id === distanceId)
     // Сортировка по баллам — только в score-О; «по выбору» с минимумом КП — по времени, как и места.
-    const sorted = sortedForResults(groupParticipants, results, showsScore ? 'BY_CHOICE' : 'FORWARD')
-    return buildSplitsTable(sorted, results, distance, format.direction)
-  }, [participants, results, detail, distances, group, numericGroupId, format.direction, showsScore])
+    const runResults = resultsOfRun(results, runId)
+    const sorted = sortedForResults(groupParticipants, runResults, showsScore ? 'BY_CHOICE' : 'FORWARD')
+    return buildSplitsTable(sorted, runResults, distance, format.direction)
+  }, [participants, results, detail, distances, distanceId, runId, numericGroupId, format.direction, showsScore])
 
   if (isLoading) return <Loading />
   if (isError) return <ErrorMessage message={(error as Error).message} />
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <CompetitionPageHeader title={`Сплиты: ${group?.title ?? ''}`} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
+      <CompetitionPageHeader title={title} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
 
       {!table || table.rows.length === 0 || table.columns.length === 0 ? (
         <p className="p-4 text-on-surface-variant">Сплиты по группе отсутствуют</p>

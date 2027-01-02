@@ -5,11 +5,13 @@ import { useIsLoggedIn } from '../auth/useIsLoggedIn'
 import { BackButton } from '../components/BackButton'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { AuthFlow } from '../features/auth/AuthFlow'
 import { useRating } from '../features/ratings/hooks'
 import { RatingGroupEditor, type RatingGroupDraft } from '../features/ratings/RatingGroupEditor'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 
 let nextLocalIdCounter = 0
 
@@ -22,6 +24,11 @@ function draftsFromRating(groups: { id: number; title: string; gender: string | 
     minAge: g.minAge?.toString() ?? '',
     maxAge: g.maxAge?.toString() ?? '',
   }))
+}
+
+/** Поля формы для сравнения «есть ли правки»; localId — только ключ списка. */
+function fieldsKey(name: string, groups: RatingGroupDraft[]): string {
+  return JSON.stringify([name, groups.map((g) => [g.id, g.title, g.gender, g.minAge, g.maxAge])])
 }
 
 /** Обслуживает и создание (/ratings/create?clubId=...), и редактирование (/ratings/:id/edit). */
@@ -41,11 +48,15 @@ export function RatingFormPage() {
 
   // Инициализация формы данными рейтинга при их загрузке — во время рендера (не в эффекте),
   // как рекомендует React для производного состояния; loadedRatingId — метка "уже подставили".
+  const [loadedFields, setLoadedFields] = useState(() => fieldsKey('', []))
+  const guard = useLeaveGuard(isLoggedIn && fieldsKey(name, groups) !== loadedFields)
   const [loadedRatingId, setLoadedRatingId] = useState<string | null>(null)
   if (existingRating && existingRating.id !== loadedRatingId) {
     setLoadedRatingId(existingRating.id)
+    const drafts = draftsFromRating(existingRating.groups)
     setName(existingRating.name)
-    setGroups(draftsFromRating(existingRating.groups))
+    setGroups(drafts)
+    setLoadedFields(fieldsKey(existingRating.name, drafts))
   }
 
   if (!isLoggedIn) {
@@ -60,14 +71,15 @@ export function RatingFormPage() {
     setGroups([...groups, { localId: nextLocalIdCounter++, id: null, title: '', gender: null, minAge: '', maxAge: '' }])
   }
 
-  async function handleSave() {
+  /** Сохранённый рейтинг или null — не удалось. Куда уйти дальше, решает вызывающий. */
+  async function save() {
     if (!name.trim()) {
       setError('Укажите название рейтинга')
-      return
+      return null
     }
     if (groups.length === 0 || groups.some((g) => !g.title.trim())) {
       setError('Добавьте хотя бы одну группу и заполните её название')
-      return
+      return null
     }
     setError(null)
     setSaving(true)
@@ -89,11 +101,24 @@ export function RatingFormPage() {
 
     if (result.kind === 'success') {
       if (!isEdit) analytics.trackEvent(AnalyticsEvents.ratingCreated(result.data.id, clubId!))
-      navigate(`/ratings/${result.data.id}`)
-    } else {
-      setError(result.message)
-      setSaving(false)
+      return result.data
     }
+    setError(result.message)
+    setSaving(false)
+    return null
+  }
+
+  async function handleSave() {
+    const saved = await save()
+    if (!saved) return
+    guard.allowLeave()
+    navigate(`/ratings/${saved.id}`)
+  }
+
+  async function handleSaveAndLeave() {
+    const saved = await save()
+    if (saved) guard.leave()
+    return saved != null
   }
 
   return (
@@ -137,6 +162,10 @@ export function RatingFormPage() {
           {saving ? 'Сохранение…' : 'Сохранить'}
         </button>
       </div>
+
+      {guard.isBlocked && (
+        <UnsavedChangesDialog onSaveAndLeave={handleSaveAndLeave} onLeave={guard.leave} onStay={guard.stay} error={error} />
+      )}
     </div>
   )
 }

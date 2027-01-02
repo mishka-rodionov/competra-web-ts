@@ -5,11 +5,12 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CompetitionPageHeader } from '../components/CompetitionPageHeader'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
-import { useCompetitionDetail, useDistances, useParticipants, useResults } from '../features/competition-detail/hooks'
+import { useCompetitionDetail, useDistances, useParticipants, useResults, useSelectedRun } from '../features/competition-detail/hooks'
 import { useChartColors, withAlpha } from '../lib/chartColors'
 import '../lib/chartSetup'
 import { raceGraphColor } from '../lib/chartSetup'
 import { formatTime } from '../lib/dateUtils'
+import { courseIdOf, resultsOfRun } from '../lib/runTotals'
 import { buildScoreGraphData, sortedForResults } from '../lib/splitsTable'
 
 const DEFAULT_VISIBLE_COUNT = 10
@@ -26,17 +27,22 @@ export function ScoreGraphPage() {
   const { data: participants, isLoading: participantsLoading } = useParticipants(competitionId)
   const { data: results, isLoading: resultsLoading } = useResults(competitionId, detail?.status ?? '')
   const { data: distances } = useDistances(competitionId)
+  const { runId, runs, run, isLoading: runsLoading } = useSelectedRun(competitionId)
 
   const group = detail?.participantGroups.find((g) => g.groupId === numericGroupId)
-  const isLoading = detailLoading || participantsLoading || resultsLoading
+  // Лабиринт: результаты и дистанция — открытого захода.
+  const distanceId = courseIdOf(runs, runId, numericGroupId, group?.distanceId)
+  const title = `График: ${group?.title ?? ''}${run ? ` · ${run.title}` : ''}`
+  const isLoading = detailLoading || participantsLoading || resultsLoading || runsLoading
 
   const data = useMemo(() => {
     if (!participants || !results || !detail) return null
     const groupParticipants = participants.filter((p) => p.groupId === numericGroupId)
-    const distance = distances?.find((d) => d.id === group?.distanceId)
-    const sorted = sortedForResults(groupParticipants, results, 'BY_CHOICE')
-    return buildScoreGraphData(sorted, results, distance, group?.timeLimitMinutes)
-  }, [participants, results, detail, distances, group, numericGroupId])
+    const distance = distances?.find((d) => d.id === distanceId)
+    const runResults = resultsOfRun(results, runId)
+    const sorted = sortedForResults(groupParticipants, runResults, 'BY_CHOICE')
+    return buildScoreGraphData(sorted, runResults, distance, group?.timeLimitMinutes)
+  }, [participants, results, detail, distances, distanceId, runId, group, numericGroupId])
 
   const [visibleIds, setVisibleIds] = useState<Set<string> | null>(null)
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
@@ -56,7 +62,7 @@ export function ScoreGraphPage() {
   if (!data || data.series.length === 0) {
     return (
       <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-        <CompetitionPageHeader title={`График: ${group?.title ?? ''}`} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
+        <CompetitionPageHeader title={title} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
         <p className="p-4 text-on-surface-variant">Нет финишировавших участников для графика</p>
       </div>
     )
@@ -86,7 +92,7 @@ export function ScoreGraphPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col bg-bg text-fg">
-      <CompetitionPageHeader title={`График: ${group?.title ?? ''}`} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
+      <CompetitionPageHeader title={title} competitionTitle={detail?.title} onBack={() => navigate(-1)} />
       <div className="flex flex-col gap-2 p-4">
         <div className="flex justify-end">
           <button type="button" onClick={() => chartRef.current?.resetZoom()} className="rounded-md border border-outline px-3 py-1 text-xs text-fg">

@@ -7,7 +7,9 @@ import { LabeledSelect } from '../../components/LabeledSelect'
 import { Loading } from '../../components/Loading'
 import { TextInput } from '../../components/TextInput'
 import { TimeZoneSelect } from '../../components/TimeZoneSelect'
+import { UnsavedChangesDialog } from '../../components/UnsavedChangesDialog'
 import { DEFAULT_TIME_ZONE, utcMillisToZonedDate, utcMillisToZonedTime, zonedDateTimeToUtcMillis } from '../../lib/dateUtils'
+import { useTabLeaveGuard, type TabLeave } from '../../lib/useTabLeaveGuard'
 import type { OrienteeringCompetition } from '../../types/competition'
 import {
   disciplinePatch,
@@ -121,9 +123,11 @@ function toForm(competition: OrienteeringCompetition): EditFormState {
   }
 }
 
-export function EditCompetitionTab({ competition }: { competition: OrienteeringCompetition }) {
+export function EditCompetitionTab({ competition, tabLeave }: { competition: OrienteeringCompetition; tabLeave: TabLeave }) {
   const queryClient = useQueryClient()
   const [form, setForm] = useState<EditFormState>(() => toForm(competition))
+  const [savedForm, setSavedForm] = useState(form)
+  const guard = useTabLeaveGuard(JSON.stringify(form) !== JSON.stringify(savedForm), tabLeave)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -139,14 +143,15 @@ export function EditCompetitionTab({ competition }: { competition: OrienteeringC
     setSuccess(false)
   }
 
-  async function handleSave() {
+  /** true — сохранено. */
+  async function handleSave(): Promise<boolean> {
     if (!form.title.trim()) {
       setError('Укажите название')
-      return
+      return false
     }
     if (!form.startDateStr) {
       setError('Укажите дату начала')
-      return
+      return false
     }
     setSaving(true)
     setError(null)
@@ -203,15 +208,18 @@ export function EditCompetitionTab({ competition }: { competition: OrienteeringC
 
     if (result.kind === 'success') {
       setSuccess(true)
+      setSavedForm(form)
       await queryClient.invalidateQueries({ queryKey: ['managed-competition', competition.competitionId] })
       await queryClient.invalidateQueries({ queryKey: ['my-competitions'] })
     } else {
       setError(result.message)
     }
     setSaving(false)
+    return result.kind === 'success'
   }
 
-  if (saving) return <Loading />
+  // Пока сохраняет диалог «Изменения не сохранены», форма остаётся под ним: иначе он пересоздался бы и потерял ошибку.
+  if (saving && !guard.isAsking) return <Loading />
 
   return (
     <div className="flex flex-col gap-3 p-4">
@@ -369,6 +377,18 @@ export function EditCompetitionTab({ competition }: { competition: OrienteeringC
       <button type="button" onClick={handleSave} className="mt-2 rounded-md bg-primary px-4 py-3 text-sm font-medium text-on-primary">
         Сохранить
       </button>
+      {guard.isAsking && (
+        <UnsavedChangesDialog
+          onSaveAndLeave={async () => {
+            const isSaved = await handleSave()
+            if (isSaved) guard.leave()
+            return isSaved
+          }}
+          onLeave={guard.leave}
+          onStay={guard.stay}
+          error={error}
+        />
+      )}
     </div>
   )
 }

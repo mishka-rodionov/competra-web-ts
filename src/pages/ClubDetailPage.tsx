@@ -112,15 +112,14 @@ export function ClubDetailPage() {
     setShowDeleteConfirm(false)
   }
 
-  async function handleCreateTeam(name: string, sportType: string) {
+  async function handleCreateTeam(name: string, sportType: string): Promise<string | null> {
     const result = await teamRepository.createTeam(clubId, { name, sportType })
     if (result.kind === 'success') {
       analytics.trackEvent(AnalyticsEvents.clubTeamCreated(clubId))
       await queryClient.invalidateQueries({ queryKey: ['teams', clubId] })
-      setShowCreateTeamDialog(false)
-    } else {
-      setActionError(result.message)
+      return null
     }
+    return result.message
   }
 
   function handleClubSaved(updated: Club) {
@@ -235,7 +234,11 @@ export function ClubDetailPage() {
       )}
 
       {showCreateTeamDialog && (
-        <CreateTeamDialog onDismiss={() => setShowCreateTeamDialog(false)} onCreate={handleCreateTeam} />
+        <CreateTeamDialog
+          onDismiss={() => setShowCreateTeamDialog(false)}
+          onCreate={handleCreateTeam}
+          onCreated={() => setShowCreateTeamDialog(false)}
+        />
       )}
 
       {showDeleteConfirm && (

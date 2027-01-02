@@ -6,11 +6,13 @@ import { EmptyState } from '../components/EmptyState'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { LabeledSelect } from '../components/LabeledSelect'
 import { Loading } from '../components/Loading'
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { useRating } from '../features/ratings/hooks'
 import type { RatingGroupMappingSuggestion } from '../types/rating'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents } from '../lib/analytics/events'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 
 const NO_MAPPING = 0
 
@@ -42,12 +44,16 @@ export function GroupMappingPage() {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   // Инициализация во время рендера (не в эффекте) — тот же паттерн, что и в RatingFormPage.
+  const [initialMapping, setInitialMapping] = useState<Record<number, number>>({})
+  // Предложенное сервером правкой не считается — только то, что выбрали сами.
+  const guard = useLeaveGuard(JSON.stringify(mapping) !== JSON.stringify(initialMapping))
   const [initializedFor, setInitializedFor] = useState<string | null>(null)
   if (suggestions && competitionId !== initializedFor) {
     setInitializedFor(competitionId!)
     const initial: Record<number, number> = {}
     for (const s of suggestions) initial[s.participantGroupId] = s.suggestedRatingGroupId ?? NO_MAPPING
     setMapping(initial)
+    setInitialMapping(initial)
   }
 
   const groupOptions: [number, string][] = [
@@ -55,7 +61,8 @@ export function GroupMappingPage() {
     ...((rating?.groups ?? []).map((g) => [g.id, g.title] as [number, string])),
   ]
 
-  async function handleSave() {
+  /** true — сохранено. Куда уйти дальше, решает вызывающий. */
+  async function save(): Promise<boolean> {
     setSaving(true)
     setSaveError(null)
     const entries = Object.entries(mapping)
@@ -66,11 +73,23 @@ export function GroupMappingPage() {
     if (result.kind === 'success') {
       analytics.trackEvent(AnalyticsEvents.ratingGroupMappingConfirmed(ratingId, competitionId!))
       await queryClient.invalidateQueries({ queryKey: ['rating-standings', ratingId] })
-      navigate(`/ratings/${ratingId}`)
-    } else {
-      setSaveError('Не удалось сохранить маппинг')
-      setSaving(false)
+      return true
     }
+    setSaveError('Не удалось сохранить маппинг')
+    setSaving(false)
+    return false
+  }
+
+  async function handleSave() {
+    if (!(await save())) return
+    guard.allowLeave()
+    navigate(`/ratings/${ratingId}`)
+  }
+
+  async function handleSaveAndLeave() {
+    const saved = await save()
+    if (saved) guard.leave()
+    return saved
   }
 
   return (
@@ -109,6 +128,15 @@ export function GroupMappingPage() {
             {saving ? 'Сохранение…' : 'Сохранить'}
           </button>
         </div>
+      )}
+
+      {guard.isBlocked && (
+        <UnsavedChangesDialog
+          onSaveAndLeave={handleSaveAndLeave}
+          onLeave={guard.leave}
+          onStay={guard.stay}
+          error={saveError}
+        />
       )}
     </div>
   )

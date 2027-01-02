@@ -103,10 +103,9 @@ export function DistancesTab({
     setBusyText(null)
   }
 
-  async function handleCreate(pending: PendingDistance) {
-    setShowCreateDialog(false)
+  /** null — сохранено, иначе текст ошибки: его показывает диалог, введённое не теряется. */
+  async function handleCreate(pending: PendingDistance): Promise<string | null> {
     setActionError(null)
-    setBusyText('Сохраняю дистанцию…')
     const result = await distanceRepository.saveDistances([
       {
         distanceId: null,
@@ -124,8 +123,13 @@ export function DistancesTab({
         byChoiceMode: pending.byChoiceMode ?? INHERIT_FORMAT,
       },
     ])
-    if (result.kind === 'success') await invalidate()
-    else setActionError(`Не удалось сохранить дистанцию: ${result.message}`)
+    return result.kind === 'success' ? null : `Не удалось сохранить дистанцию: ${result.message}`
+  }
+
+  async function handleCreated() {
+    setShowCreateDialog(false)
+    setBusyText('Сохраняю дистанцию…')
+    await invalidate()
     setBusyText(null)
   }
 
@@ -244,6 +248,7 @@ export function DistancesTab({
           isStartCpRequired={isStartCpRequired}
           onDismiss={() => setShowCreateDialog(false)}
           onSave={handleCreate}
+          onSaved={handleCreated}
         />
       )}
     </div>

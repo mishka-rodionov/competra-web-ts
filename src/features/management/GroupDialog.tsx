@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ErrorMessage } from '../../components/ErrorMessage'
+import { FormDialog } from '../../components/FormDialog'
 import { LabeledSelect } from '../../components/LabeledSelect'
 import { parseGroupTitle, type GroupTitleInfo } from '../../lib/standardGroups'
 import { GROUP_CONTROL_TIME_REQUIRED_HINT, isGroupControlTimeRequired } from '../../lib/courseFormat'
+import { useHasChanges } from '../../lib/useHasChanges'
 import { GENDER_OPTIONS } from './dictionaries'
 import { NO_DISTANCE_KEY, type PendingGroup } from './types'
 
@@ -72,13 +73,13 @@ export function GroupDialog({
   function handleSave() {
     if (!title.trim()) {
       setError('Укажите название')
-      return
+      return null
     }
     if (isControlTimeRequired && !(parseInt(timeLimitMinutes, 10) > 0)) {
       setShowControlTimeError(true)
-      return
+      return null
     }
-    onSave({
+    const group: PendingGroup = {
       title: title.trim(),
       gender: gender || null,
       minAge: minAge ? parseInt(minAge, 10) : null,
@@ -89,121 +90,117 @@ export function GroupDialog({
       scorePenaltyPerMinute: isScoreO && scorePenaltyPerMinute ? parseInt(scorePenaltyPerMinute, 10) : null,
       maxLatenessMinutes: isScoreO && maxLatenessMinutes ? parseInt(maxLatenessMinutes, 10) : null,
       teamCountedResults: parseInt(teamCountedResults, 10) || null,
-    })
+    }
+    return () => onSave(group)
   }
 
+  const hasChanges = useHasChanges([title, gender, minAge, maxAge, maxParticipants, distanceKey, timeLimitMinutes, scorePenaltyPerMinute, maxLatenessMinutes, teamCountedResults])
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4" onClick={onDismiss}>
-      <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-surface p-4" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-lg font-medium text-fg">{initial ? 'Изменить группу' : 'Новая группа'}</h3>
+    <FormDialog
+      title={initial ? 'Изменить группу' : 'Новая группа'}
+      hasChanges={hasChanges}
+      onSave={handleSave}
+      onClose={onDismiss}
+      error={error}
+      fieldError={showControlTimeError ? 'Укажите контрольное время' : null}
+      saveLabel={initial ? 'Сохранить' : 'Добавить'}
+      guardsNavigation={false}
+    >
+      <input
+        value={title}
+        onChange={(e) => handleTitleChange(e.target.value)}
+        placeholder="Название * (М21, Ж18, Open)"
+        className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
+      />
+      <LabeledSelect label="Пол" value={gender} options={GENDER_OPTIONS} onChange={setGender} />
+      <div className="flex gap-2">
         <input
-          value={title}
-          onChange={(e) => handleTitleChange(e.target.value)}
-          placeholder="Название * (М21, Ж18, Open)"
-          className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
-        />
-        <LabeledSelect label="Пол" value={gender} options={GENDER_OPTIONS} onChange={setGender} />
-        <div className="flex gap-2">
-          <input
-            value={minAge}
-            onChange={(e) => setMinAge(e.target.value.replace(/\D/g, ''))}
-            placeholder="Мин. возраст"
-            inputMode="numeric"
-            className="w-1/2 rounded-md border border-outline bg-bg px-3 py-2 text-fg"
-          />
-          <input
-            value={maxAge}
-            onChange={(e) => setMaxAge(e.target.value.replace(/\D/g, ''))}
-            placeholder="Макс. возраст"
-            inputMode="numeric"
-            className="w-1/2 rounded-md border border-outline bg-bg px-3 py-2 text-fg"
-          />
-        </div>
-        <input
-          value={maxParticipants}
-          onChange={(e) => setMaxParticipants(e.target.value.replace(/\D/g, ''))}
-          placeholder="Лимит участников"
+          value={minAge}
+          onChange={(e) => setMinAge(e.target.value.replace(/\D/g, ''))}
+          placeholder="Мин. возраст"
           inputMode="numeric"
-          className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
+          className="w-1/2 rounded-md border border-outline bg-bg px-3 py-2 text-fg"
         />
+        <input
+          value={maxAge}
+          onChange={(e) => setMaxAge(e.target.value.replace(/\D/g, ''))}
+          placeholder="Макс. возраст"
+          inputMode="numeric"
+          className="w-1/2 rounded-md border border-outline bg-bg px-3 py-2 text-fg"
+        />
+      </div>
+      <input
+        value={maxParticipants}
+        onChange={(e) => setMaxParticipants(e.target.value.replace(/\D/g, ''))}
+        placeholder="Лимит участников"
+        inputMode="numeric"
+        className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
+      />
+      <label className="flex flex-col gap-1">
+        <input
+          value={timeLimitMinutes}
+          onChange={(e) => {
+            setTimeLimitMinutes(e.target.value.replace(/\D/g, ''))
+            setShowControlTimeError(false)
+          }}
+          placeholder={isControlTimeRequired ? 'Контрольное время, мин *' : 'Контрольное время, мин'}
+          inputMode="numeric"
+          className={`rounded-md border bg-bg px-3 py-2 text-fg ${showControlTimeError && isControlTimeRequired ? 'border-error' : 'border-outline'}`}
+        />
+        <span className={`text-xs ${showControlTimeError && isControlTimeRequired ? 'text-error' : 'text-on-surface-variant'}`}>
+          {competitionControlTimeMinutes != null
+            ? `Пусто — как у соревнования: ${competitionControlTimeMinutes} мин`
+            : isControlTimeRequired
+              ? GROUP_CONTROL_TIME_REQUIRED_HINT
+              : 'Пусто — без КВ для этой группы'}
+        </span>
+      </label>
+      {competitionTeamCounted != null && (
         <label className="flex flex-col gap-1">
           <input
-            value={timeLimitMinutes}
-            onChange={(e) => {
-              setTimeLimitMinutes(e.target.value.replace(/\D/g, ''))
-              setShowControlTimeError(false)
-            }}
-            placeholder={isControlTimeRequired ? 'Контрольное время, мин *' : 'Контрольное время, мин'}
+            value={teamCountedResults}
+            onChange={(e) => setTeamCountedResults(e.target.value.replace(/\D/g, ''))}
+            placeholder="Участников в командный зачёт"
             inputMode="numeric"
-            className={`rounded-md border bg-bg px-3 py-2 text-fg ${showControlTimeError && isControlTimeRequired ? 'border-error' : 'border-outline'}`}
+            className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
           />
-          <span className={`text-xs ${showControlTimeError && isControlTimeRequired ? 'text-error' : 'text-on-surface-variant'}`}>
-            {competitionControlTimeMinutes != null
-              ? `Пусто — как у соревнования: ${competitionControlTimeMinutes} мин`
-              : isControlTimeRequired
-                ? GROUP_CONTROL_TIME_REQUIRED_HINT
-                : 'Пусто — без КВ для этой группы'}
-          </span>
+          <span className="text-xs text-on-surface-variant">Пусто — как у соревнования: {competitionTeamCounted}</span>
         </label>
-        {competitionTeamCounted != null && (
-          <label className="flex flex-col gap-1">
-            <input
-              value={teamCountedResults}
-              onChange={(e) => setTeamCountedResults(e.target.value.replace(/\D/g, ''))}
-              placeholder="Участников в командный зачёт"
-              inputMode="numeric"
-              className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
-            />
-            <span className="text-xs text-on-surface-variant">Пусто — как у соревнования: {competitionTeamCounted}</span>
-          </label>
-        )}
-        {isScoreO && (
-          <>
-            <p className="text-sm font-medium text-fg">Параметры «по выбору»</p>
-            <input
-              value={scorePenaltyPerMinute}
-              onChange={(e) => setScorePenaltyPerMinute(e.target.value.replace(/\D/g, ''))}
-              placeholder="Штраф, очк/мин"
-              inputMode="numeric"
-              className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
-            />
-            <input
-              value={maxLatenessMinutes}
-              onChange={(e) => setMaxLatenessMinutes(e.target.value.replace(/\D/g, ''))}
-              placeholder="Порог обнуления, мин"
-              inputMode="numeric"
-              className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
-            />
-          </>
-        )}
-        {distancesByRuns ? (
-          <p className="text-sm text-on-surface-variant">Дистанции группы назначаются по заходам — на вкладке «Заходы».</p>
-        ) : distanceOptions.length === 0 ? (
-          <p className="text-sm text-on-surface-variant">
-            Дистанций пока нет — группа будет без дистанции. Назначьте её позже на вкладке «Группы» соревнования.
-          </p>
-        ) : (
-          <LabeledSelect
-            label="Дистанция"
-            value={distanceKey}
-            options={[[NO_DISTANCE_KEY, 'Не назначена'], ...distanceOptions]}
-            onChange={setDistanceKey}
+      )}
+      {isScoreO && (
+        <>
+          <p className="text-sm font-medium text-fg">Параметры «по выбору»</p>
+          <input
+            value={scorePenaltyPerMinute}
+            onChange={(e) => setScorePenaltyPerMinute(e.target.value.replace(/\D/g, ''))}
+            placeholder="Штраф, очк/мин"
+            inputMode="numeric"
+            className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
           />
-        )}
-        {error && <ErrorMessage message={error} />}
-        <div className="mt-2 flex gap-2">
-          <button type="button" onClick={onDismiss} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg">
-            Отмена
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary disabled:opacity-50"
-          >
-            {initial ? 'Сохранить' : 'Добавить'}
-          </button>
-        </div>
-      </div>
-    </div>
+          <input
+            value={maxLatenessMinutes}
+            onChange={(e) => setMaxLatenessMinutes(e.target.value.replace(/\D/g, ''))}
+            placeholder="Порог обнуления, мин"
+            inputMode="numeric"
+            className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
+          />
+        </>
+      )}
+      {distancesByRuns ? (
+        <p className="text-sm text-on-surface-variant">Дистанции группы назначаются по заходам — на вкладке «Заходы».</p>
+      ) : distanceOptions.length === 0 ? (
+        <p className="text-sm text-on-surface-variant">
+          Дистанций пока нет — группа будет без дистанции. Назначьте её позже на вкладке «Группы» соревнования.
+        </p>
+      ) : (
+        <LabeledSelect
+          label="Дистанция"
+          value={distanceKey}
+          options={[[NO_DISTANCE_KEY, 'Не назначена'], ...distanceOptions]}
+          onChange={setDistanceKey}
+        />
+      )}
+    </FormDialog>
   )
 }

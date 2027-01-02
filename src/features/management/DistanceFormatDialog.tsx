@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { distanceRepository } from '../../api/distanceRepository'
-import { ErrorMessage } from '../../components/ErrorMessage'
+import { FormDialog } from '../../components/FormDialog'
 import { LabeledSelect } from '../../components/LabeledSelect'
 import {
   distanceFormatFields,
@@ -11,6 +11,7 @@ import {
   INHERIT_FORMAT,
   type CourseFormat,
 } from '../../lib/courseFormat'
+import { useHasChanges } from '../../lib/useHasChanges'
 import type { Distance } from '../../types/distance'
 
 interface DistanceFormatDialogProps {
@@ -54,44 +55,35 @@ export function DistanceFormatDialog({ distance, competitionFormat, onDismiss, o
       },
     ])
     setSaving(false)
-    if (result.kind === 'success') {
-      onSaved()
-    } else {
-      setError(result.message)
-    }
+    if (result.kind === 'success') return onSaved
+    setError(result.message)
+    return null
   }
 
+  const hasChanges = useHasChanges(option)
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4" onClick={onDismiss}>
-      <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-surface p-4" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-lg font-medium text-fg">Формат: {distance.name ?? 'дистанция'}</h3>
-        <LabeledSelect
-          label="Формат дистанции"
-          value={option}
-          options={distanceFormatOptions(option)}
-          onChange={setOption}
-        />
-        <span className="text-xs text-on-surface-variant">
-          {formatRanksByScore(format)
-            ? 'Места — по сумме баллов. Баллы КП задаются в Mapper (IOF XML) или при создании дистанции'
-            : 'Места — по времени'}
-          . Результаты групп этой дистанции пересчитаются.
-        </span>
-        {error && <ErrorMessage message={error} />}
-        <div className="mt-2 flex gap-2">
-          <button type="button" onClick={onDismiss} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg">
-            Отмена
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary disabled:opacity-50"
-          >
-            {saving ? 'Сохраняю…' : 'Сохранить'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <FormDialog
+      title={`Формат: ${distance.name ?? 'дистанция'}`}
+      hasChanges={hasChanges}
+      onSave={handleSave}
+      onClose={onDismiss}
+      saving={saving}
+      savingLabel="Сохраняю…"
+      error={error}
+    >
+      <LabeledSelect
+        label="Формат дистанции"
+        value={option}
+        options={distanceFormatOptions(option)}
+        onChange={setOption}
+      />
+      <span className="text-xs text-on-surface-variant">
+        {formatRanksByScore(format)
+          ? 'Места — по сумме баллов. Баллы КП задаются в Mapper (IOF XML) или при создании дистанции'
+          : 'Места — по времени'}
+        . Результаты групп этой дистанции пересчитаются.
+      </span>
+    </FormDialog>
   )
 }

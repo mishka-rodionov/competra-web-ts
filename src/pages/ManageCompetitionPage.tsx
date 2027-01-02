@@ -24,6 +24,7 @@ import {
   overtimePoliciesRequest,
 } from '../lib/courseFormat'
 import { groupsWithoutDistance } from '../lib/groupDistance'
+import type { TabLeave } from '../lib/useTabLeaveGuard'
 
 const TABS = [
   { key: 'edit', label: 'Общее' },
@@ -42,9 +43,9 @@ export function ManageCompetitionPage() {
   // ?tab=runs — после создания лабиринта мастер открывает сразу вкладку «Заходы».
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState(() => searchParams.get('tab') ?? 'edit')
-  // Вкладка, на которую уходят с несохранённых «Заходов»: откроется после ответа в диалоге.
+  // Вкладка, на которую уходят с несохранёнными «Общим» или «Заходами»: откроется после ответа в диалоге.
   const [pendingTab, setPendingTab] = useState<string | null>(null)
-  const [hasRunsChanges, setHasRunsChanges] = useState(false)
+  const [hasTabChanges, setHasTabChanges] = useState(false)
   const { data: competition, isLoading, isError, error } = useManagedCompetition(id!)
   const { data: pendingCounts } = usePendingLinkCounts()
   const pendingLinks = pendingCounts?.[id!] ?? 0
@@ -83,8 +84,18 @@ export function ManageCompetitionPage() {
       : []
 
   function openTab(key: string) {
-    if (key !== 'runs' && hasRunsChanges) setPendingTab(key)
+    if (key !== tab && hasTabChanges) setPendingTab(key)
     else setTab(key)
+  }
+
+  const tabLeave: TabLeave = {
+    onChangesChange: setHasTabChanges,
+    isRequested: pendingTab != null,
+    onLeave() {
+      if (pendingTab != null) setTab(pendingTab)
+      setPendingTab(null)
+    },
+    onStay: () => setPendingTab(null),
   }
 
   return (
@@ -119,7 +130,7 @@ export function ManageCompetitionPage() {
             </div>
           )}
           <div className="flex-1 overflow-y-auto">
-            {tab === 'edit' && <EditCompetitionTab competition={competition} />}
+            {tab === 'edit' && <EditCompetitionTab competition={competition} tabLeave={tabLeave} />}
             {tab === 'groups' && (
               <ManageGroupsTab
                 competitionId={competition.competitionId}
@@ -143,13 +154,7 @@ export function ManageCompetitionPage() {
               <RunsTab
                 competitionId={competition.competitionId}
                 competitionStatus={competition.competition.status}
-                onChangesChange={setHasRunsChanges}
-                isTabLeaveRequested={pendingTab != null}
-                onTabLeave={() => {
-                  if (pendingTab != null) setTab(pendingTab)
-                  setPendingTab(null)
-                }}
-                onTabStay={() => setPendingTab(null)}
+                tabLeave={tabLeave}
               />
             )}
             {tab === 'results' && <ManageResultsTab competition={competition} />}

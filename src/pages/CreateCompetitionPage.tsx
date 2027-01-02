@@ -12,6 +12,7 @@ import { distanceRepository } from '../api/distanceRepository'
 import { groupRepository } from '../api/groupRepository'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { DistanceDialog } from '../features/management/DistanceDialog'
 import { GroupDialog } from '../features/management/GroupDialog'
 import { StandardGroupsDialog } from '../features/management/StandardGroupsDialog'
@@ -45,6 +46,7 @@ import { analytics } from '../lib/analytics/analytics'
 import { AnalyticsEvents, type CreateCompetitionStep } from '../lib/analytics/events'
 import { DEFAULT_TIME_ZONE, zonedDateTimeToUtcMillis } from '../lib/dateUtils'
 import { isDebugEnvironment } from '../lib/debugEnv'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 import type { Club } from '../types/club'
 import type { CreateGroupRequest } from '../types/group'
 import type { Distance, SaveDistanceRequest } from '../types/distance'
@@ -126,6 +128,8 @@ export function CreateCompetitionPage() {
 
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<CreateCompetitionFormState>(INITIAL_FORM)
+  // Форма до правок: пустая плюс подставленное из профиля.
+  const [emptyForm, setEmptyForm] = useState<CreateCompetitionFormState>(INITIAL_FORM)
   const [distances, setDistances] = useState<PendingDistance[]>([])
   const [groups, setGroups] = useState<PendingGroup[]>([])
   const [distanceDialog, setDistanceDialog] = useState<EditTarget | null>(null)
@@ -143,13 +147,23 @@ export function CreateCompetitionPage() {
   if (profile && profile.id !== prefilledProfileId) {
     setPrefilledProfileId(profile.id)
     const fullName = [profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ')
-    setForm((prev) => ({
+    const withProfile = (prev: CreateCompetitionFormState): CreateCompetitionFormState => ({
       ...prev,
       organizerName: prev.organizerName || fullName,
       contactPhone: prev.contactPhone || (profile.phoneNumber ?? ''),
       contactEmail: prev.contactEmail || (profile.email ?? ''),
-    }))
+    })
+    setForm(withProfile)
+    setEmptyForm(withProfile)
   }
+
+  // Незаконченный мастер нигде не хранится: уйти с заполненного — только после вопроса.
+  const guard = useLeaveGuard(
+    distances.length > 0 ||
+      groups.length > 0 ||
+      importXmlContent != null ||
+      JSON.stringify(form) !== JSON.stringify(emptyForm),
+  )
 
   useEffect(() => {
     clubRepository.getMyClubs().then((result) => {
@@ -480,6 +494,7 @@ export function CreateCompetitionPage() {
       ),
     )
     await queryClient.invalidateQueries({ queryKey: ['my-competitions'] })
+    guard.allowLeave()
     navigate(isLabyrinth ? `/management/${competitionId}?tab=runs` : `/management/${competitionId}`)
   }
 
@@ -577,6 +592,7 @@ export function CreateCompetitionPage() {
           isStartCpRequired={form.startTimeMode === 'BY_START_STATION'}
           punchingSystem={form.punchingSystem}
           initial={editedDistance}
+          guardsNavigation={false}
           onDismiss={() => setDistanceDialog(null)}
           onSave={(distance) => {
             const index = distanceDialog.index
@@ -613,6 +629,7 @@ export function CreateCompetitionPage() {
           onConfirm={addStandardGroups}
         />
       )}
+      {guard.isBlocked && <UnsavedChangesDialog onLeave={guard.leave} onStay={guard.stay} />}
     </div>
   )
 }

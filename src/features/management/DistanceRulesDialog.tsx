@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { distanceRepository } from '../../api/distanceRepository'
-import { ErrorMessage } from '../../components/ErrorMessage'
+import { FormDialog } from '../../components/FormDialog'
 import { isRequiredControl, REQUIRED_ROLE } from '../../lib/controlPoints'
+import { useHasChanges } from '../../lib/useHasChanges'
 import type { ControlPoint, Distance } from '../../types/distance'
 
 interface DistanceRulesDialogProps {
@@ -35,7 +36,7 @@ export function DistanceRulesDialog({ distance, hasMinControls, onDismiss, onSav
     const minControlsCount = parseInt(minControls, 10) || 0
     if (hasMinControls && minControlsCount > controlPoints.length) {
       setError(`На дистанции всего ${controlPoints.length} КП — минимум не может быть больше`)
-      return
+      return null
     }
     setSaving(true)
     setError(null)
@@ -56,64 +57,55 @@ export function DistanceRulesDialog({ distance, hasMinControls, onDismiss, onSav
       },
     ])
     setSaving(false)
-    if (result.kind === 'success') {
-      onSaved()
-    } else {
-      setError(result.message)
-    }
+    if (result.kind === 'success') return onSaved
+    setError(result.message)
+    return null
   }
 
+  const hasChanges = useHasChanges([controlPoints, minControls])
+
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-fg/40 p-4" onClick={onDismiss}>
-      <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-surface p-4" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-lg font-medium text-fg">Правила: {distance.name ?? 'дистанция'}</h3>
-        <span className="text-sm text-on-surface-variant">Нажмите на КП, чтобы сделать его обязательным</span>
-        <div className="flex flex-wrap gap-2">
-          {controlPoints.map((cp, index) => (
-            <button
-              key={`${cp.number}-${index}`}
-              type="button"
-              onClick={() => toggleRequired(index)}
-              className={`rounded-full border px-3 py-1 text-sm ${
-                isRequiredControl(cp) ? 'border-primary bg-primary text-on-primary' : 'border-outline text-fg'
-              }`}
-            >
-              {cp.number}
-            </button>
-          ))}
-        </div>
-        {hasMinControls && (
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-on-surface-variant">Минимум КП</span>
-            <input
-              value={minControls}
-              onChange={(e) => {
-                setMinControls(e.target.value.replace(/\D/g, ''))
-                setError(null)
-              }}
-              inputMode="numeric"
-              className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
-            />
-            <span className="text-xs text-on-surface-variant">
-              Пусто — все КП дистанции ({controlPoints.length}). Обязательные КП входят в это число
-            </span>
-          </label>
-        )}
-        {error && <ErrorMessage message={error} />}
-        <div className="mt-2 flex gap-2">
-          <button type="button" onClick={onDismiss} className="flex-1 rounded-md border border-outline px-4 py-2 text-sm text-fg">
-            Отмена
-          </button>
+    <FormDialog
+      title={`Правила: ${distance.name ?? 'дистанция'}`}
+      hasChanges={hasChanges}
+      onSave={handleSave}
+      onClose={onDismiss}
+      saving={saving}
+      savingLabel="Сохраняю…"
+      error={error}
+    >
+      <span className="text-sm text-on-surface-variant">Нажмите на КП, чтобы сделать его обязательным</span>
+      <div className="flex flex-wrap gap-2">
+        {controlPoints.map((cp, index) => (
           <button
+            key={`${cp.number}-${index}`}
             type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-on-primary disabled:opacity-50"
+            onClick={() => toggleRequired(index)}
+            className={`rounded-full border px-3 py-1 text-sm ${
+              isRequiredControl(cp) ? 'border-primary bg-primary text-on-primary' : 'border-outline text-fg'
+            }`}
           >
-            {saving ? 'Сохраняю…' : 'Сохранить'}
+            {cp.number}
           </button>
-        </div>
+        ))}
       </div>
-    </div>
+      {hasMinControls && (
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-on-surface-variant">Минимум КП</span>
+          <input
+            value={minControls}
+            onChange={(e) => {
+              setMinControls(e.target.value.replace(/\D/g, ''))
+              setError(null)
+            }}
+            inputMode="numeric"
+            className="rounded-md border border-outline bg-bg px-3 py-2 text-fg"
+          />
+          <span className="text-xs text-on-surface-variant">
+            Пусто — все КП дистанции ({controlPoints.length}). Обязательные КП входят в это число
+          </span>
+        </label>
+      )}
+    </FormDialog>
   )
 }

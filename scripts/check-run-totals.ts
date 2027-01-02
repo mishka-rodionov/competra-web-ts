@@ -3,7 +3,7 @@
  * что `RunTotalsTest` в competra-android (`:domain`) и тесты `computeRunTotals` в eSport.
  * Запуск: `pnpm check:run-totals`.
  */
-import { aggregateRunStatus, computeRunTotals, sameRuns, type RunResultLike } from '../src/lib/runTotals.ts'
+import { courseIdOf, resultsOfRun, aggregateRunStatus, computeRunTotals, sameRuns, type RunResultLike } from '../src/lib/runTotals.ts'
 
 let failures = 0
 function check(name: string, actual: unknown, expected: unknown) {
@@ -81,6 +81,17 @@ check('статусы: начат, не закончен — DNF', aggregateRunS
   check('правки: заходы поменяли местами', sameRuns(saved, { ...saved, runs: [run('r2', 1), run('r1', 2)] }), false)
   check('правки: название', sameRuns(saved, { ...saved, runs: [run('r1', 1, 'Утро'), run('r2', 2)] }), false)
   check('правки: дистанция группы', sameRuns(saved, { ...saved, groupDistances: [cell('r1', 1, 10), cell('r2', 1, 30)] }), false)
+}
+
+{
+  const runs = { runs: [], groupDistances: [{ runId: 'r1', groupId: 1, distanceId: 10 }, { runId: 'r2', groupId: 1, distanceId: 20 }] }
+  const results = [{ id: 'a', runId: 'r1' }, { id: 'b', runId: 'r2' }, { id: 'c', runId: null }]
+  check('заход страницы: только его результаты', resultsOfRun(results, 'r1').map((x) => x.id), ['a'])
+  check('заход страницы: без захода — все', resultsOfRun(results, null).length, 3)
+  check('дистанция страницы: по сетке захода', courseIdOf(runs, 'r2', 1, 99), 20)
+  check('дистанция страницы: заход без дистанции группы', courseIdOf(runs, 'r2', 2, 99), null)
+  check('дистанция страницы: без захода — дистанция группы', courseIdOf(undefined, null, 1, 99), 99)
+  check('дистанция страницы: заходы ещё грузятся', courseIdOf(undefined, 'r1', 1, 99), null)
 }
 
 if (failures > 0) {

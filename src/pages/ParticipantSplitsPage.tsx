@@ -1,36 +1,32 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { CompetitionPageHeader } from '../components/CompetitionPageHeader'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
-import { useCompetitionDetail, useDistances, useParticipants, useResults, useRuns } from '../features/competition-detail/hooks'
+import { useCompetitionDetail, useDistances, useParticipants, useResults, useSelectedRun } from '../features/competition-detail/hooks'
 import { resultPlaceLabel, resultStatusLabel } from '../features/competitions/labels'
 import { ParticipantLinkActions } from '../features/participant-links/ParticipantLinkActions'
 import { formatTime } from '../lib/dateUtils'
-import { distanceIdFor } from '../lib/runTotals'
+import { courseIdOf, resultsOfRun } from '../lib/runTotals'
 import { partitionSplitsByStart } from '../lib/splitsTable'
 
 export function ParticipantSplitsPage() {
   const { id, participantId } = useParams<{ id: string; participantId: string }>()
   const competitionId = id!
   const navigate = useNavigate()
-  // Лабиринт: у участника результат в каждом заходе, заход приходит из вкладки результатов (?run=…).
-  const [searchParams] = useSearchParams()
-  const runId = searchParams.get('run')
+  const { runId, runs, run } = useSelectedRun(competitionId)
 
   const { data: detail, isLoading: detailLoading } = useCompetitionDetail(competitionId)
   const { data: participants, isLoading: participantsLoading, isError, error } = useParticipants(competitionId)
   const { data: results, isLoading: resultsLoading } = useResults(competitionId, '')
   const { data: distances } = useDistances(competitionId)
-  const { data: runs } = useRuns(competitionId, runId != null)
 
   const participant = participants?.find((p) => p.id === participantId)
-  const result = results?.find((r) => r.participantId === participantId && (runId == null || r.runId === runId))
+  const result = resultsOfRun(results ?? [], runId).find((r) => r.participantId === participantId)
   const isLoading = detailLoading || participantsLoading || resultsLoading
 
   const group = detail?.participantGroups.find((g) => g.groupId === participant?.groupId)
-  const run = runs?.runs.find((r) => r.id === runId)
   // В заходе у группы своя дистанция — по ней и определяется финишный КП.
-  const distanceId = runs && runId != null && participant ? distanceIdFor(runs, runId, participant.groupId) : group?.distanceId
+  const distanceId = participant ? courseIdOf(runs, runId, participant.groupId, group?.distanceId) : null
   const distance = distances?.find((d) => d.id === distanceId)
   const finishControlPoint = distance?.finishControlPoint ?? null
 
