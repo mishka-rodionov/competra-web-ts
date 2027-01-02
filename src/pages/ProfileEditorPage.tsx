@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { uploadRepository } from '../api/uploadRepository'
 import { userRepository } from '../api/userRepository'
+import { AvatarPlaceholder } from '../components/AvatarPlaceholder'
 import { BackButton } from '../components/BackButton'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { FullscreenImageViewer } from '../components/FullscreenImageViewer'
@@ -145,9 +146,7 @@ export function ProfileEditorPage() {
                 {profile?.avatarUrl ? (
                   <img src={profile.avatarUrl} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-3xl text-on-surface-variant">
-                    {firstName.charAt(0).toUpperCase()}
-                  </span>
+                  <AvatarPlaceholder firstName={firstName} lastName={lastName} textClassName="text-3xl" />
                 )}
               </button>
               <button

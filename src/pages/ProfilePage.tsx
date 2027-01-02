@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authRepository } from '../api/authRepository'
 import { useIsLoggedIn } from '../auth/useIsLoggedIn'
+import { AvatarPlaceholder } from '../components/AvatarPlaceholder'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { FullscreenImageViewer } from '../components/FullscreenImageViewer'
@@ -105,9 +106,7 @@ export function ProfilePage() {
               {profile.avatarUrl ? (
                 <img src={profile.avatarUrl} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="flex h-full w-full items-center justify-center text-xl text-on-surface-variant">
-                  {profile.firstName.charAt(0).toUpperCase()}
-                </span>
+                <AvatarPlaceholder firstName={profile.firstName} lastName={profile.lastName} textClassName="text-xl" />
               )}
             </button>
             <div className="flex flex-col gap-1">

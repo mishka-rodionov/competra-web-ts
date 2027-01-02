@@ -16,6 +16,7 @@
     "check:diary-zones": "node scripts/check-diary-zones.ts",
     "check:theme-contrast": "node scripts/check-theme-contrast.ts",
     "check:run-totals": "node scripts/check-run-totals.ts",
+    "check:initials": "node scripts/check-initials.ts",
     "format": "prettier --write .",
     "preview": "vite preview"
   },
